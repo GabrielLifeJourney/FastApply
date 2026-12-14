@@ -1,25 +1,25 @@
 #!/usr/bin/env node
-// Currículo camaleão: um currículo em LaTeX feito para cada vaga, a partir do currículo base do usuário
-// (repositório lucasmarujo/resume) e só com fatos verdadeiros (04-Bracos/curriculos/fatos.txt).
-// Skill: 02-Habilidades/buscar-vagas.md ("Currículo camaleão").
+// Currículo camaleão: um currículo em LaTeX feito para cada vaga, a partir do currículo base da pessoa
+// (CURRICULO_DIR/base, ou o repositório de CURRICULO_REPO) e só com fatos verdadeiros (CURRICULO_DIR/fatos.txt).
+// Procedimento: AGENTS.md ("Currículo camaleão").
 //
-// Uso (no container da ponte):
-//   node camaleao.mjs sincronizar            baixa o currículo base do GitHub para 04-Bracos/curriculos/base
-//   node camaleao.mjs gerar <id> [--forcar]  analisa a vaga, escreve o .tex com o Claude, valida, compila e imprime
+// Uso:
+//   node camaleao.mjs sincronizar            baixa o currículo base de CURRICULO_REPO para CURRICULO_DIR/base
+//   node camaleao.mjs gerar <id> [--forcar]  analisa a vaga, escreve o .tex com o agente, valida, compila e imprime
 //                                            { id, tex, pdf, idioma, termos } (JSON). Já existe: devolve o que há.
 //   node camaleao.mjs fila [--paralelo N]    gera para toda a fila de candidaturas (vagas.mjs fila) que ainda não tem
 //   node camaleao.mjs pdf <id>               o caminho do PDF da vaga, se existir (sai com 1 se não existir)
-//   node camaleao.mjs validar <arquivo.tex>  só a validação, sem Claude nem compilação
+//   node camaleao.mjs validar <arquivo.tex>  só a validação, sem agente nem compilação
 //   node camaleao.mjs distancia <id>         só a distância entre a vaga e os fatos (anos pedidos, o que falta)
 //   node camaleao.mjs testar <descricao.txt> --titulo "<cargo>" [--empresa X]
-//                                            gera para uma vaga fictícia, em /tmp/camaleao-teste (nada no vault)
+//                                            gera para uma vaga fictícia, em /tmp/camaleao-teste (nada em CURRICULO_DIR)
 //
 // Travas: empresas, cargos, datas e formação idênticos ao base; toda tecnologia em negrito ou na tabela de skills e
 // todo número precisam existir no base ou nos fatos; nenhum tempo de experiência em anos ("N years"), nem o real;
 // compila sem erro e não passa do número de páginas do base.
 // Distância (perto, esticada, longe) é só informação: nenhuma vaga deixa de receber candidatura por causa da stack
-// ou dos anos pedidos (pedido do usuário em 2026-10-24). Stack que ele domina fora das empresas entra em fatos.txt.
-// A tabela de skills sempre traz as ferramentas agênticas de código (FERRAMENTAS_AGENTICAS) em negrito.
+// ou dos anos pedidos. Stack que a pessoa domina fora das empresas entra em fatos.txt.
+// Com CAMALEAO_FERRAMENTAS, a tabela de skills sempre traz essas ferramentas em negrito (FERRAMENTAS_AGENTICAS).
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, copyFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -32,15 +32,39 @@ export const SAIDA = process.env.CURRICULO_PDF_DIR || '/dados/curriculo/pdf'
 const VAGAS_DIR = process.env.VAGAS_DIR || '/dados/vagas'
 const TECTONIC = process.env.TECTONIC_BIN || '/dados/bin/tectonic'
 const CACHE_TEX = process.env.TECTONIC_CACHE_DIR || '/dados/cache/tectonic'
-const CLAUDE = process.env.CLAUDE_BIN || 'claude'
-const MODELO = process.env.CAMALEAO_MODELO || 'sonnet'
 const REPO = process.env.CURRICULO_REPO || ''
-export const NOME_PDF = process.env.CURRICULO_PDF_NOME || 'Lucas_Marujo_Resume.pdf'
+export const NOME_PDF = process.env.CURRICULO_PDF_NOME || 'Resume.pdf'
 const TENTATIVAS = 2
-export const ANOS_MAX = 3
+// Anos de experiência da pessoa (CAMALEAO_ANOS_EXPERIENCIA), só para a distância informativa; padrão 3.
+export const ANOS_MAX = Number(process.env.CAMALEAO_ANOS_EXPERIENCIA || 3)
 export const ANOS_LONGE = ANOS_MAX + 4
-// Ferramentas agênticas de código que o usuário usa profissionalmente (pedido de 2026-10-24): sempre na tabela de skills.
-export const FERRAMENTAS_AGENTICAS = ['Claude', 'Claude Code', 'Claude Cowork', 'Claude Projects', 'Codex']
+// Ferramentas agênticas de código que a pessoa usa profissionalmente e quer sempre na tabela de skills, separadas
+// por vírgula em CAMALEAO_FERRAMENTAS (ex.: "Claude Code, Codex"). Sem a variável, nenhuma é obrigatória.
+export function ferramentasObrigatorias(env = process.env) {
+  return String(env.CAMALEAO_FERRAMENTAS ?? '')
+    .split(',')
+    .map((f) => f.trim())
+    .filter(Boolean)
+}
+export const FERRAMENTAS_AGENTICAS = ferramentasObrigatorias()
+
+// Agente que reescreve o currículo: recebe o prompt na entrada padrão e devolve o .tex na saída padrão. Padrão:
+// Claude Code sem ferramentas (CLAUDE_BIN e CAMALEAO_MODELO); outro agente com CAMALEAO_AGENTE e os argumentos
+// dele em CAMALEAO_AGENTE_ARGS (lista JSON, ex.: ["exec", "-"]).
+export function agenteDoCamaleao(env = process.env) {
+  if (!env.CAMALEAO_AGENTE)
+    return { comando: env.CLAUDE_BIN || 'claude', args: ['-p', '--model', env.CAMALEAO_MODELO || 'sonnet', '--tools', '', '--output-format', 'text'] }
+  let args = []
+  if (env.CAMALEAO_AGENTE_ARGS) {
+    try {
+      args = JSON.parse(env.CAMALEAO_AGENTE_ARGS)
+    } catch {
+      throw new Error('CAMALEAO_AGENTE_ARGS precisa ser uma lista JSON, ex.: ["exec", "-"]')
+    }
+    if (!Array.isArray(args)) throw new Error('CAMALEAO_AGENTE_ARGS precisa ser uma lista JSON, ex.: ["exec", "-"]')
+  }
+  return { comando: env.CAMALEAO_AGENTE, args: args.map(String) }
+}
 
 // ---------- Nomes ----------
 
@@ -386,7 +410,7 @@ export function anosDeclarados(tex) {
   return achados
 }
 
-export function validar(tex, { base, fatos, paginas = null, paginasBase = null }) {
+export function validar(tex, { base, fatos, paginas = null, paginasBase = null, ferramentas = FERRAMENTAS_AGENTICAS }) {
   const erros = []
   const texto = String(tex)
   if (!/^\s*(%.*\n\s*)*\\input\{preamble\}/.test(texto)) erros.push('o arquivo tem de começar com \\input{preamble} (comentários antes podem)')
@@ -427,10 +451,10 @@ export function validar(tex, { base, fatos, paginas = null, paginasBase = null }
   if (inventados.length) erros.push(`números que não estão no base nem nos fatos: ${inventados.join(', ')}`)
   for (const a of anosDeclarados(texto)) erros.push(`"${a}": não declare tempo de experiência em anos (nem o real); mostre o que foi entregue`)
   const tabela = (texto.match(/\\begin\{longtable\}[\s\S]*?\\end\{longtable\}/) ?? [''])[0]
-  const ausentes = FERRAMENTAS_AGENTICAS.filter((f) => !apareceComoPalavra(normalizar(f), normalizar(tabela.replace(/\\textbf\{/g, '{').replace(/[{}]/g, ''))))
+  const ausentes = ferramentas.filter((f) => !apareceComoPalavra(normalizar(f), normalizar(tabela.replace(/\\textbf\{/g, '{').replace(/[{}]/g, ''))))
   if (ausentes.length)
     erros.push(
-      `a tabela de Skills precisa de uma linha de ferramentas agênticas de código em negrito com ${FERRAMENTAS_AGENTICAS.join(', ')}; faltou: ${ausentes.join(', ')}`,
+      `a tabela de Skills precisa de uma linha de ferramentas agênticas de código em negrito com ${ferramentas.join(', ')}; faltou: ${ausentes.join(', ')}`,
     )
   if (paginas != null && paginasBase != null && paginas > paginasBase)
     erros.push(`o PDF ficou com ${paginas} páginas; o máximo é ${paginasBase}. Corte bullets menos relevantes.`)
@@ -532,16 +556,19 @@ export function distancia({ titulo = '', descricao = '' }, corpus) {
   const anos = anosPedidos(descricao)
   const noTitulo = falta(titulo)
   const motivos = []
-  if (noTitulo.length) motivos.push(`a vaga é de ${noTitulo.join(', ')}, que ele não tem`)
-  if (anos >= ANOS_LONGE) motivos.push(`pede ${anos}+ anos de experiência (ele tem cerca de ${ANOS_MAX})`)
+  if (noTitulo.length) motivos.push(`a vaga é de ${noTitulo.join(', ')}, que a pessoa não tem`)
+  if (anos >= ANOS_LONGE) motivos.push(`pede ${anos}+ anos de experiência (a pessoa tem cerca de ${ANOS_MAX})`)
   const faltando = falta(descricao)
   const nivel = motivos.length ? 'longe' : anos > ANOS_MAX || faltando.length >= 3 ? 'esticada' : 'perto'
   return { nivel, anosPedidos: anos, faltando, motivo: motivos.join('; ') || null }
 }
 
-// ---------- Claude ----------
+// ---------- Agente ----------
 
-export function montarPrompt({ base, fatos, vaga, descricao, idioma, erros = [], anterior = '' }) {
+export function montarPrompt({ base, fatos, vaga, descricao, idioma, erros = [], anterior = '', ferramentas = FERRAMENTAS_AGENTICAS }) {
+  const linhaFerramentas = ferramentas.length
+    ? `\n- A tabela de Skills SEMPRE tem uma linha "AI Coding Agents:" (ou "Agentes de IA para código:" em português) com cada item em negrito: ${ferramentas.map((f) => `\\textbf{${f}}`).join(', ')} (e outras dos FATOS, se couber). Uso profissional, não é parágrafo, é só a linha.`
+    : ''
   const regras = `Você é um especialista em currículos para ATS. Adapte o currículo LaTeX base do candidato para a vaga abaixo.
 
 OBJETIVO: o currículo tem de atender, de forma clara e explícita, aos requisitos da vaga que o candidato realmente cumpre, e passar no filtro do ATS. Seja agressivo no destaque, nunca na invenção:
@@ -549,16 +576,15 @@ OBJETIVO: o currículo tem de atender, de forma clara e explícita, aos requisit
 - Use os termos EXATOS da vaga, com a mesma grafia ("LLMs", "RAG", "REST APIs", "AWS"), sempre que descrevem algo verdadeiro do base ou dos FATOS. Cada requisito coberto aparece em negrito em pelo menos um bullet de experiência e também na tabela de Skills.
 - O subtítulo e a primeira frase do Summary espelham o cargo da vaga (dentro do que os fatos sustentam) e citam as 3 ou 4 competências reais mais pedidas.
 - Em cada experiência, o primeiro bullet é o que mais conversa com a vaga; encolha ou corte o que não conversa.
-- Na tabela de Skills, a primeira linha traz as habilidades reais que a vaga pede; o rótulo da linha pode espelhar a vaga (ex.: "AI \\& LLMs:").
-- A tabela de Skills SEMPRE tem uma linha "AI Coding Agents:" (ou "Agentes de IA para código:" em português) com cada item em negrito: \\textbf{Claude}, \\textbf{Claude Code}, \\textbf{Claude Cowork}, \\textbf{Claude Projects}, \\textbf{Codex} (e outras dos FATOS, como MCP, se couber). Uso profissional, não é parágrafo, é só a linha.
+- Na tabela de Skills, a primeira linha traz as habilidades reais que a vaga pede; o rótulo da linha pode espelhar a vaga (ex.: "AI \\& LLMs:").${linhaFerramentas}
 - Mostre profundidade pelo que foi entregue (escala, números e resultados que já estão no base ou nos FATOS), nunca por tempo de experiência.
 
 PODE:
 - Reescrever o Summary (3 a 4 linhas) mirando a vaga, com os termos dela.
-- Trocar o subtítulo abaixo do nome (hoje "${idioma === 'pt' ? 'Desenvolvedor Full-Stack' : 'Full-Stack Developer'}") por um título que espelhe a vaga, desde que coerente com os fatos (ex.: AI Engineer, Backend Engineer, Software Engineer).
+- Trocar o subtítulo abaixo do nome (hoje "${subtitulo(base) ?? ''}") por um título que espelhe a vaga, desde que coerente com os fatos (ex.: AI Engineer, Backend Engineer, Software Engineer).
 - Reescrever, reordenar, juntar ou cortar bullets das experiências, dando destaque ao que a vaga pede. Cada bullet continua verdadeiro e baseado no base ou nos FATOS.
 - Reordenar e reagrupar a tabela de Skills (com a mesma estrutura longtable), pondo primeiro as da vaga; incluir só habilidades que estão no base ou nos FATOS; tirar as irrelevantes.
-- Trocar ou incluir projetos dos FATOS (ex.: Second Brain) na seção Projects quando servirem à vaga.
+- Trocar ou incluir projetos dos FATOS na seção Projects quando servirem à vaga.
 - Incluir uma seção \\header{Certifications} com itens dos FATOS, se a vaga valorizar.
 
 NUNCA:
@@ -592,9 +618,10 @@ export function extrairTex(saida) {
   return `${texto.slice(inicio, fim + '\\end{document}'.length).trim()}\n`
 }
 
-function chamarClaude(prompt) {
+function chamarAgente(prompt) {
+  const { comando, args } = agenteDoCamaleao()
   return new Promise((resolver, rejeitar) => {
-    const filho = spawn(CLAUDE, ['-p', '--model', MODELO, '--tools', '', '--output-format', 'text'], { cwd: '/tmp', stdio: ['pipe', 'pipe', 'pipe'] })
+    const filho = spawn(comando, args, { cwd: '/tmp', stdio: ['pipe', 'pipe', 'pipe'] })
     let saida = ''
     let erro = ''
     const limite = setTimeout(() => filho.kill('SIGTERM'), 6 * 60 * 1000)
@@ -606,7 +633,7 @@ function chamarClaude(prompt) {
     })
     filho.on('close', (codigo) => {
       clearTimeout(limite)
-      codigo === 0 ? resolver(saida) : rejeitar(new Error(`claude saiu com ${codigo}: ${erro.slice(-400)}`))
+      codigo === 0 ? resolver(saida) : rejeitar(new Error(`${comando} saiu com ${codigo}: ${erro.slice(-400)}`))
     })
     filho.stdin.end(prompt)
   })
@@ -702,7 +729,7 @@ export async function gerar(id, { forcar = false, vagaPronta = null, alvo = cami
   let anterior = ''
   try {
     for (let tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
-      const saida = await chamarClaude(montarPrompt({ base, fatos, vaga, descricao, idioma, erros, anterior }))
+      const saida = await chamarAgente(montarPrompt({ base, fatos, vaga, descricao, idioma, erros, anterior }))
       const tex = extrairTex(saida)
       if (!tex) {
         erros = ['a resposta não trouxe um .tex completo (de \\input{preamble} a \\end{document})']
@@ -718,7 +745,7 @@ export async function gerar(id, { forcar = false, vagaPronta = null, alvo = cami
       if (!erros.length) {
         mkdirSync(join(alvo.tex, '..'), { recursive: true })
         renameSync(candidato, alvo.pdf)
-        const cabecalho = `% Currículo camaleão — ${vaga.empresa ?? ''} — ${vaga.titulo ?? ''}\n% Vaga: ${id}${vaga.url ? ` (${vaga.url})` : ''}\n% Gerado em ${new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })} por 04-Bracos/scripts/curriculo/camaleao.mjs a partir de base/${idioma === 'pt' ? 'resume-ptbr' : 'resume-en'}.tex\n`
+        const cabecalho = `% Currículo camaleão — ${vaga.empresa ?? ''} — ${vaga.titulo ?? ''}\n% Vaga: ${id}${vaga.url ? ` (${vaga.url})` : ''}\n% Gerado em ${new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })} por curriculo/camaleao.mjs a partir de base/${idioma === 'pt' ? 'resume-ptbr' : 'resume-en'}.tex\n`
         writeFileSync(alvo.tex, cabecalho + tex)
         return { id, tex: alvo.tex, pdf: alvo.pdf, idioma, tentativas: tentativa, distancia: dist, termos: [...new Set(termos(tex))].slice(0, 40) }
       }

@@ -9,12 +9,12 @@ const PASTA = mkdtempSync(join(tmpdir(), 'linkedin-test-'))
 process.env.VAGAS_DIR = PASTA
 const li = await import('./linkedin.mjs')
 
-const PDF = join(PASTA, 'Lucas_Marujo_Resume.pdf')
+const PDF = join(PASTA, 'Resume.pdf')
 writeFileSync(PDF, '%PDF-1.4 teste')
 const semPausa = async () => {}
 
 beforeEach(() => {
-  writeFileSync(join(PASTA, 'bloqueadas.json'), JSON.stringify(['anyone-ai', 'greenlegis', 'green-legis', 'greenlegis-tecnologia']))
+  writeFileSync(join(PASTA, 'bloqueadas.json'), JSON.stringify(['spam-co', 'atualtech', 'atual-tech', 'atualtech-tecnologia']))
   writeFileSync(join(PASTA, 'vistas.json'), '{}')
   writeFileSync(join(PASTA, 'linkedin-envios.json'), '{}')
 })
@@ -22,22 +22,24 @@ beforeEach(() => {
 // ---------- Empresa bloqueada ----------
 
 test('normalizarEmpresa tira acento, espaço, hífen e pontuação', () => {
-  assert.equal(li.normalizarEmpresa('GREENLÉGIS Tecnologia S.A.'), 'greenlegistecnologiasa')
-  assert.equal(li.normalizarEmpresa('Green-Legis'), 'greenlegis')
+  assert.equal(li.normalizarEmpresa('ATUAL TÉCH Tecnologia S.A.'), 'atualtechtecnologiasa')
+  assert.equal(li.normalizarEmpresa('Atual-Tech'), 'atualtech')
 })
 
-test('empresaBloqueada recusa a Greenlegis em qualquer grafia, mesmo sem a lista', () => {
-  for (const nomeEmpresa of ['Greenlegis', 'Green Legis', 'GreenLegis Tecnologia', 'GREENLÉGIS', 'green-legis ltda', 'Grupo Green.Legis']) {
-    assert.equal(li.empresaBloqueada(nomeEmpresa, []), true, nomeEmpresa)
-    assert.equal(li.empresaBloqueada(nomeEmpresa), true, nomeEmpresa)
+test('empresaBloqueada recusa a empresa da lista em qualquer grafia; sem lista, nenhuma', () => {
+  for (const nomeEmpresa of ['Atualtech', 'Atual Tech', 'AtualTech Tecnologia', 'ATUAL TÉCH', 'atual-tech ltda', 'Grupo Atual.Tech']) {
+    assert.equal(li.empresaBloqueada(nomeEmpresa, ['atualtech']), true, nomeEmpresa)
+    assert.equal(li.empresaBloqueada(nomeEmpresa, []), false, nomeEmpresa)
+    assert.equal(li.empresaBloqueada(nomeEmpresa), false, nomeEmpresa)
   }
+  assert.equal(li.empresaBloqueada('Acme Corp'), false)
 })
 
 test('empresaBloqueada usa os slugs de bloqueadas.json e não bloqueia por engano', () => {
-  assert.equal(li.empresaBloqueada('Anyone AI', ['anyone-ai']), true)
-  assert.equal(li.empresaBloqueada('Greenhouse', ['anyone-ai']), false)
-  assert.equal(li.empresaBloqueada('Legis Green', []), false)
-  assert.equal(li.empresaBloqueada('', ['anyone-ai']), false)
+  assert.equal(li.empresaBloqueada('Spam Co', ['spam-co']), true)
+  assert.equal(li.empresaBloqueada('Greenhouse', ['spam-co']), false)
+  assert.equal(li.empresaBloqueada('Tech Atual', ['atualtech']), false)
+  assert.equal(li.empresaBloqueada('', ['spam-co']), false)
   // slug curto só vale igual
   assert.equal(li.empresaBloqueada('Daily Labs', ['ai']), false)
   assert.equal(li.empresaBloqueada('AI', ['ai']), true)
@@ -144,6 +146,20 @@ test('cargoProvavel descarta o que claramente não é engenharia de software', (
     assert.equal(li.cargoProvavel(t), false, t)
 })
 
+test('cargos.json: busca e filtro usam os cargos da pessoa nos dois locais', () => {
+  const cargos = { cargos: ['product designer', 'ux designer'], fora: ['staff'] }
+  assert.deepEqual(
+    li.buscasDaRodada(cargos).map((b) => `${b.local}:${b.termo}`),
+    ['Brazil:product designer', 'Brazil:ux designer', 'Worldwide:product designer', 'Worldwide:ux designer'],
+  )
+  assert.equal(li.cargoProvavel('Senior Product Designer', cargos), true)
+  assert.equal(li.cargoProvavel('Staff Product Designer', cargos), false)
+  assert.equal(li.cargoProvavel('Backend Engineer', cargos), false)
+  // Sem cargos.json, o padrão documentado (engenharia de software).
+  assert.ok(li.buscasDaRodada().some((b) => b.termo === 'software engineer'))
+  assert.equal(li.lerCargos(), null)
+})
+
 test('urlDaBusca pede remoto, Easy Apply e a janela de dias em segundos', () => {
   const url = new URL(li.urlDaBusca({ termo: 'AI engineer', local: 'Brazil', geoId: '106057199' }, { dias: 2, inicio: 10 }))
   assert.equal(url.searchParams.get('f_AL'), 'true')
@@ -171,11 +187,11 @@ function fetchFalso(rotas, chamadas = []) {
 
 const hojeSp = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
 
-test('buscar devolve só vagas Easy Apply no formato do vagas.mjs e nunca a Greenlegis (no cartão nem na página)', async () => {
+test('buscar devolve só vagas Easy Apply no formato do vagas.mjs e nunca a empresa bloqueada (no cartão nem na página)', async () => {
   const busca = [
     cartao({ id: '1001', titulo: 'Backend Engineer', empresa: 'Acme', slug: 'acme', data: hojeSp }),
-    cartao({ id: '1002', titulo: 'Software Engineer', empresa: 'Green Legis', slug: 'green-legis', data: hojeSp }),
-    cartao({ id: '1003', titulo: 'Full Stack Developer', empresa: 'GreenLegis Tecnologia', slug: 'gl-tec', data: hojeSp }),
+    cartao({ id: '1002', titulo: 'Software Engineer', empresa: 'Atual Tech', slug: 'atual-tech', data: hojeSp }),
+    cartao({ id: '1003', titulo: 'Full Stack Developer', empresa: 'AtualTech Tecnologia', slug: 'at-tec', data: hojeSp }),
     cartao({ id: '1004', titulo: 'Python Developer', empresa: 'Confidencial', slug: 'confidencial', data: hojeSp }),
     cartao({ id: '1005', titulo: 'AI Engineer', empresa: 'Externa SA', slug: 'externa', data: hojeSp }),
     cartao({ id: '1006', titulo: 'Analista Comercial', empresa: 'Vendas SA', slug: 'vendas', data: hojeSp }),
@@ -185,7 +201,7 @@ test('buscar devolve só vagas Easy Apply no formato do vagas.mjs e nunca a Gree
     [
       [/seeMoreJobPostings/, (url) => ({ html: new URL(url).searchParams.get('start') === '0' ? busca : '' })],
       [/jobPosting\/1001/, { html: pagina({ empresa: 'Acme', slug: 'acme' }) }],
-      [/jobPosting\/1004/, { html: pagina({ empresa: 'GREENLÉGIS', slug: 'greenlegis-sa' }) }],
+      [/jobPosting\/1004/, { html: pagina({ empresa: 'ATUAL TÉCH', slug: 'atualtech-sa' }) }],
       [/jobPosting\/1005/, { html: pagina({ empresa: 'Externa SA', slug: 'externa', aplicar: 'offsite_contextual-sign-in-modal' }) }],
     ],
     chamadas,
@@ -212,8 +228,8 @@ test('buscar devolve só vagas Easy Apply no formato do vagas.mjs e nunca a Gree
   assert.equal(vaga.salario, null)
   assert.ok(Number.isFinite(Date.parse(vaga.publicada)))
   assert.match(vaga.descricao, /Python/)
-  for (const v of vagas) assert.equal(li.empresaBloqueada(v.empresa, ['greenlegis']), false)
-  // cartões da Greenlegis e cargo fora nem tiveram a página baixada
+  for (const v of vagas) assert.equal(li.empresaBloqueada(v.empresa, ['atualtech']), false)
+  // cartões da empresa bloqueada e cargo fora nem tiveram a página baixada
   assert.ok(!chamadas.some((u) => /jobPosting\/(1002|1003|1006)/.test(u)))
   assert.equal(li.ultimaBusca.externas, 1)
   assert.equal(li.ultimaBusca.bloqueadas, 3)
@@ -350,7 +366,7 @@ function navFalso({
     }
     if (args[0] === 'upload') {
       const atual = passos[iPasso]
-      if (atual?.curriculo) passos[iPasso] = { ...atual, curriculo: { ...atual.curriculo, selecionado: 'Lucas_Marujo_Resume.pdf' } }
+      if (atual?.curriculo) passos[iPasso] = { ...atual, curriculo: { ...atual.curriculo, selecionado: 'Resume.pdf' } }
     }
     return { ok: true }
   }
@@ -395,8 +411,8 @@ const VAGA = {
 }
 const clicouEnviar = (log) => log.some((a) => a[0] === 'click' && a[1] === '#enviar')
 
-test('enviar recusa a Greenlegis pelo nome da vaga, sem nem abrir o navegador', async () => {
-  for (const empresa of ['Green Legis', 'GreenLegis Tecnologia', 'GREENLÉGIS']) {
+test('enviar recusa a empresa bloqueada pelo nome da vaga, sem nem abrir o navegador', async () => {
+  for (const empresa of ['Atual Tech', 'AtualTech Tecnologia', 'ATUAL TÉCH']) {
     const falso = navFalso({ passos: passosFelizes() })
     const saida = await li.enviar({ ...VAGA, empresa, slug: 'x' }, { curriculoPdf: PDF, perfil: PERFIL, nav: falso.nav, dormir: semPausa })
     assert.equal(saida.resultado, 'recusada', empresa)
@@ -404,8 +420,8 @@ test('enviar recusa a Greenlegis pelo nome da vaga, sem nem abrir o navegador', 
   }
 })
 
-test('enviar recusa quando a página da vaga mostra a Greenlegis, mesmo com outro nome na lista', async () => {
-  for (const empresa of ['Green Legis', 'GreenLegis Tecnologia', 'GREENLÉGIS']) {
+test('enviar recusa quando a página da vaga mostra a empresa bloqueada, mesmo com outro nome na lista', async () => {
+  for (const empresa of ['Atual Tech', 'AtualTech Tecnologia', 'ATUAL TÉCH']) {
     const falso = navFalso({ empresas: [empresa], passos: passosFelizes() })
     const saida = await li.enviar(VAGA, { curriculoPdf: PDF, perfil: PERFIL, nav: falso.nav, dormir: semPausa })
     assert.equal(saida.resultado, 'recusada', empresa)
@@ -414,8 +430,8 @@ test('enviar recusa quando a página da vaga mostra a Greenlegis, mesmo com outr
   }
 })
 
-test('enviar relê a empresa imediatamente antes de clicar em enviar e recusa se virou Greenlegis', async () => {
-  for (const empresa of ['Green Legis', 'GreenLegis Tecnologia', 'GREENLÉGIS']) {
+test('enviar relê a empresa imediatamente antes de clicar em enviar e recusa se virou bloqueada', async () => {
+  for (const empresa of ['Atual Tech', 'AtualTech Tecnologia', 'ATUAL TÉCH']) {
     const falso = navFalso({ empresas: ['Acme', empresa], passos: passosFelizes() })
     const saida = await li.enviar(VAGA, { curriculoPdf: PDF, perfil: PERFIL, nav: falso.nav, dormir: semPausa })
     assert.equal(saida.resultado, 'recusada', empresa)

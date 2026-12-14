@@ -11,7 +11,7 @@ servers:
     description: Prefixo da API
 
 security:
-  - bearerAuth: []
+  - sessao: []
 
 paths:
   /candidaturas:
@@ -342,10 +342,11 @@ paths:
 
 components:
   securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+    sessao:
+      type: apiKey
+      in: cookie
+      name: __Host-fa_sessao
+      description: Cookie HttpOnly criado no login pelo Discord. Sem HTTPS, em desenvolvimento, o nome e fa_sessao.
 
   schemas:
     Etapa:
@@ -549,7 +550,7 @@ components:
               mensagem: Os parametros enviados sao invalidos.
 
     NaoAutenticado:
-      description: Token ausente, invalido ou expirado.
+      description: Sessao ausente, invalida, encerrada ou vencida.
       content:
         application/json:
           schema:

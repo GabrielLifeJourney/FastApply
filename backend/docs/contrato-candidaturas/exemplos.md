@@ -14,7 +14,7 @@ Todos os dados utilizados são fictícios.
 
 ```http
 GET /v1/candidaturas
-Authorization: Bearer {token}
+Cookie: __Host-fa_sessao={sessao}
 ```
 
 **Resposta — HTTP 200**
@@ -58,7 +58,7 @@ Authorization: Bearer {token}
 
 ```http
 GET /v1/candidaturas?busca=Java&etapa=triagem&plataforma=LinkedIn&pagina=1&limite=20
-Authorization: Bearer {token}
+Cookie: __Host-fa_sessao={sessao}
 ```
 
 **Comportamento esperado**
@@ -75,7 +75,7 @@ Quando o Frontend seleciona a opção `todas` para etapa, deve omitir o parâmet
 
 ```http
 POST /v1/candidaturas
-Authorization: Bearer {token}
+Cookie: __Host-fa_sessao={sessao}
 Content-Type: application/json
 ```
 
@@ -123,7 +123,7 @@ O identificador, as datas e os valores iniciais são gerados pelo Backend.
 
 ```http
 GET /v1/candidaturas/c123
-Authorization: Bearer {token}
+Cookie: __Host-fa_sessao={sessao}
 ```
 
 **Resposta — HTTP 200**
@@ -136,7 +136,7 @@ Retorna o objeto completo da candidatura correspondente, conforme o schema `Cand
 
 ```http
 PATCH /v1/candidaturas/c123/etapa
-Authorization: Bearer {token}
+Cookie: __Host-fa_sessao={sessao}
 Content-Type: application/json
 ```
 
@@ -186,7 +186,7 @@ O Backend registra a mudança no histórico e atualiza `atualizadaEm`.
 
 ```http
 PATCH /v1/candidaturas/c123/notas
-Authorization: Bearer {token}
+Cookie: __Host-fa_sessao={sessao}
 Content-Type: application/json
 ```
 
@@ -208,7 +208,7 @@ Retorna a candidatura completa com as novas notas e o campo `atualizadaEm` atual
 
 ```http
 PATCH /v1/candidaturas/c123/arquivamento
-Authorization: Bearer {token}
+Cookie: __Host-fa_sessao={sessao}
 Content-Type: application/json
 ```
 
@@ -230,7 +230,7 @@ Retorna a candidatura completa com `arquivada: true`.
 
 ```http
 PATCH /v1/candidaturas/c123/arquivamento
-Authorization: Bearer {token}
+Cookie: __Host-fa_sessao={sessao}
 Content-Type: application/json
 ```
 
@@ -252,7 +252,7 @@ Retorna a candidatura completa com `arquivada: false`.
 
 ```http
 GET /v1/candidaturas?pagina=1&limite=150
-Authorization: Bearer {token}
+Cookie: __Host-fa_sessao={sessao}
 ```
 
 **Resposta — HTTP 400**
@@ -291,7 +291,7 @@ GET /v1/candidaturas
 
 ```http
 GET /v1/candidaturas/inexistente
-Authorization: Bearer {token}
+Cookie: __Host-fa_sessao={sessao}
 ```
 
 **Resposta — HTTP 404**
@@ -328,7 +328,7 @@ A condição específica que gera esse conflito ainda precisa ser definida pelo 
 
 ```http
 POST /v1/candidaturas
-Authorization: Bearer {token}
+Cookie: __Host-fa_sessao={sessao}
 Content-Type: application/json
 ```
 
@@ -372,7 +372,7 @@ O Backend não deve expor informações internas, credenciais ou detalhes de inf
 
 - O Frontend envia somente os campos necessários para cada operação.
 - O Backend gera identificadores e datas.
-- O proprietário é identificado pelo token.
+- O proprietário é identificado pela sessão.
 - O Backend retorna a candidatura completa após criação e atualização.
 - Todas as respostas de erro seguem o padrão definido em `erros.md`.
 - Os horários e identificadores apresentados são ilustrativos.

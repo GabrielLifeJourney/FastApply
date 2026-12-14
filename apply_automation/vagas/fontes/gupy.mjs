@@ -1,6 +1,6 @@
 // Fonte Gupy: busca vagas remotas de desenvolvimento no portal público da Gupy (portal.gupy.io, a mesma API que
-// a página de busca usa, sem login) e envia candidaturas pelo navegador da ponte com o perfil persistente da Gupy
-// (`nav gupy`, logado pelo LinkedIn do usuário; ver 04-Bracos/Gupy.md). Skill: 02-Habilidades/buscar-vagas.md.
+// a página de busca usa, sem login) e envia candidaturas pelo navegador com o perfil persistente da Gupy
+// (`nav gupy`, logado pela própria pessoa). Procedimento: AGENTS.md.
 //
 // Contrato das fontes (fontes/*.mjs):
 //   nome                         'gupy'
@@ -9,23 +9,24 @@
 //   enviar(vaga, { respostas, perfil, seco })   { resultado, detalhes, screenshots }
 //   empresaBloqueada(nome, bloqueadas)
 //
-// Uso direto (no container da ponte; dados em /dados/vagas, ou VAGAS_DIR):
+// Uso direto (dados em VAGAS_DIR, padrão /dados/vagas):
 //   node fontes/gupy.mjs buscar [--dias 3] [--limite 20]
 //   node fontes/gupy.mjs enviar <id|url> [--seco] < respostas.json
 //
 // Regras: na Gupy o currículo é o perfil do candidato (o PDF não é enviado). Pergunta da empresa sem resposta em
 // `respostas` nem fato do perfil = 'erro-campos' com a lista (nunca inventa). Teste (perfil, lógica, inglês) dentro
-// do cadastro = 'erro-campos' com a etapa em detalhes: teste quem faz é o candidato. Nunca candidata à empresa atual
-// do usuário (Greenlegis) nem às de bloqueadas.json: checado na busca e de novo antes de cada clique que pode concluir.
+// do cadastro = 'erro-campos' com a etapa em detalhes: teste quem faz é o candidato. Nunca candidata às empresas de
+// bloqueadas.json: checado na busca e de novo antes de cada clique que pode concluir.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { empresaBloqueada, lerBloqueadas as lerBloqueadasComum } from './comum.mjs'
+import { cargoConfigurado, empresaBloqueada, lerBloqueadas as lerBloqueadasComum, lerCargos as lerCargosComum } from './comum.mjs'
 
 export const nome = 'gupy'
 
 const API = 'https://portal.gupy.io/api/job-search/jobs'
+// Termos padrão da busca, quando a pessoa não tem cargos.json (com ele, os cargos dela viram os termos).
 export const TERMOS = [
   'desenvolvedor',
   'desenvolvedora',
@@ -56,9 +57,10 @@ const dir = () => process.env.VAGAS_DIR || '/dados/vagas'
 
 // ---------- Bloqueio de empresa ----------
 
-// Normalização e bloqueio (Greenlegis sempre; slugs de bloqueadas.json) vêm de comum.mjs, iguais em todas as fontes.
-export { SEMPRE_BLOQUEADAS, normalizarEmpresa, empresaBloqueada } from './comum.mjs'
+// Normalização e bloqueio (slugs de bloqueadas.json) vêm de comum.mjs, iguais em todas as fontes.
+export { normalizarEmpresa, empresaBloqueada } from './comum.mjs'
 export const lerBloqueadas = () => lerBloqueadasComum(dir())
+export const lerCargos = () => lerCargosComum(dir())
 
 // Algum dos nomes (nome da página de carreira, subdomínio, nome lido da tela) é de empresa bloqueada?
 export function algumBloqueado(nomes, bloqueadas) {
@@ -86,7 +88,9 @@ const TIPOS_FORA = new Set([
   'vacancy_type_summer',
 ])
 
-export function cargoGupy(titulo) {
+// Com cargos.json (lerCargos), valem só os cargos e os termos "fora" da pessoa; sem ele, o padrão acima.
+export function cargoGupy(titulo, cargos = null) {
+  if (cargos) return cargoConfigurado(titulo, cargos)
   return CARGO.test(String(titulo ?? '')) && !CARGO_FORA.test(String(titulo ?? ''))
 }
 
@@ -171,7 +175,7 @@ export function normalizarGupy(item) {
 }
 
 // Filtro da fonte: remoto, publicada nos últimos `dias`, cargo, tipo de vaga e empresa bloqueada; sem repetir id.
-export function filtrarGupy(itens, { dias = 3, agora = Date.now(), bloqueadas = [] } = {}) {
+export function filtrarGupy(itens, { dias = 3, agora = Date.now(), bloqueadas = [], cargos = null } = {}) {
   const limite = agora - dias * 24 * 60 * 60 * 1000
   const vistas = new Set()
   const saida = []
@@ -182,7 +186,7 @@ export function filtrarGupy(itens, { dias = 3, agora = Date.now(), bloqueadas = 
     if (!vaga.remoto || TIPOS_FORA.has(vaga.tipo)) continue
     const quando = Date.parse(vaga.publicada ?? '')
     if (!Number.isFinite(quando) || quando < limite) continue
-    if (!cargoGupy(vaga.titulo)) continue
+    if (!cargoGupy(vaga.titulo, cargos)) continue
     if (algumBloqueado([vaga.empresa, vaga.slug], bloqueadas)) continue
     delete vaga.tipo
     saida.push(vaga)
@@ -214,7 +218,8 @@ async function jsonDaRede(url) {
 export async function buscar({
   dias = 3,
   limite = undefined,
-  termos = TERMOS,
+  cargos = lerCargos(),
+  termos = cargos?.cargos ?? TERMOS,
   agora = Date.now(),
   bloqueadas = lerBloqueadas(),
   buscarJson = jsonDaRede,
@@ -230,7 +235,7 @@ export async function buscar({
       if (lista.length < POR_PAGINA || !Number.isFinite(ultima) || ultima < corte) break
     }
   }
-  const vagas = filtrarGupy(itens, { dias, agora, bloqueadas })
+  const vagas = filtrarGupy(itens, { dias, agora, bloqueadas, cargos })
   return Number.isFinite(limite) && limite > 0 ? vagas.slice(0, limite) : vagas
 }
 
@@ -691,7 +696,7 @@ export async function enviar(
       if (tela.tela === 'externa') return fim('externa', { motivo: 'a candidatura saiu da Gupy', url: estado.url })
       if (tela.tela === 'login') {
         screenshots.push(await nav.capturar(id, 'login'))
-        return fim('desconhecido', { motivo: 'sessão da Gupy caiu: renovar o login (04-Bracos/Gupy.md)' })
+        return fim('desconhecido', { motivo: 'sessão da Gupy caiu: renovar o login (nav gupy, ver docs/navegador.md)' })
       }
       if (tela.tela === 'captcha') {
         screenshots.push(await nav.capturar(id, 'captcha'))

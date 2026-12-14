@@ -40,7 +40,7 @@ O contrato permite que as duas equipes desenvolvam suas partes em paralelo, segu
 ### Frontend
 
 - Enviar os dados necessários para cada operação.
-- Enviar o token de autenticação.
+- Fazer os pedidos pelo mesmo endereço do portal, para o navegador enviar o cookie da sessão.
 - Apresentar os dados e erros retornados pela API.
 - Não definir o identificador do proprietário da candidatura.
 
@@ -56,7 +56,7 @@ O contrato permite que as duas equipes desenvolvam suas partes em paralelo, segu
 ## 5. Regras gerais
 
 - Nenhum endpoint aceita o identificador do proprietário enviado pelo Frontend.
-- O proprietário é identificado pelo token de autenticação.
+- O proprietário é identificado pela sessão.
 - Candidaturas de outros usuários não podem ser consultadas ou alteradas.
 - O acesso a uma candidatura de outro proprietário retorna `404 CANDIDATURA_NAO_ENCONTRADA`.
 - Arquivar uma candidatura não significa excluí-la definitivamente.

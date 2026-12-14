@@ -10,13 +10,15 @@ As rotas descritas representam uma proposta de contrato, ainda sujeita à aprova
 
 ## 2. Autenticação
 
-Todas as rotas exigem autenticação por token.
+Todas as rotas exigem uma sessão, criada no login pelo Discord (`GET /v1/auth/discord`).
 
-Cabeçalho esperado:
+A sessão vai num cookie `HttpOnly`. O navegador envia o cookie sozinho, e o Frontend não lê nem guarda nada:
 
 ```http
-Authorization: Bearer {token}
+Cookie: __Host-fa_sessao={sessao}
 ```
+
+Em desenvolvimento, sem HTTPS, o cookie se chama `fa_sessao`.
 
 Nas requisições com corpo JSON, utilizar:
 
@@ -24,7 +26,7 @@ Nas requisições com corpo JSON, utilizar:
 Content-Type: application/json
 ```
 
-O Backend identifica o proprietário das candidaturas pelo token autenticado.
+O Backend identifica o proprietário das candidaturas pela sessão.
 
 O Frontend não deve enviar `usuarioId` para determinar o proprietário de uma candidatura.
 
@@ -99,7 +101,7 @@ O Backend deve:
 
 - Validar os campos recebidos.
 - Gerar o identificador da candidatura.
-- Identificar o proprietário pelo token.
+- Identificar o proprietário pela sessão.
 - Definir a etapa inicial como `enviada`.
 - Definir `aderencia` como `7`.
 - Definir `salario` como `null`.
@@ -283,7 +285,7 @@ Todas as respostas de erro devem seguir o mesmo formato:
 | HTTP | Código | Quando utilizar |
 |---|---|---|
 | 400 | `DADOS_INVALIDOS` | Parâmetros ou estrutura da requisição inválidos. |
-| 401 | `NAO_AUTENTICADO` | Token ausente ou inválido. |
+| 401 | `NAO_AUTENTICADO` | Sessão ausente, inválida, encerrada ou vencida. |
 | 404 | `CANDIDATURA_NAO_ENCONTRADA` | Recurso inexistente ou sem acesso pelo usuário. |
 | 409 | `CONFLITO` | Operação em conflito com o estado atual do recurso. |
 | 422 | `VALIDACAO_FALHOU` | Dados recebidos não atendem às regras de validação. |
@@ -296,7 +298,7 @@ A distinção entre `400` e `422` é uma proposta:
 
 ## 10. Regras de propriedade e segurança
 
-- O usuário é identificado pelo token de autenticação.
+- O usuário é identificado pela sessão.
 - Nenhuma rota recebe `usuarioId` enviado pelo Frontend.
 - O Backend verifica a propriedade antes de consultar ou alterar uma candidatura.
 - Uma candidatura pertencente a outro usuário deve retornar `404 CANDIDATURA_NAO_ENCONTRADA`.

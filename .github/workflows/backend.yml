@@ -18,6 +18,19 @@ jobs:
   verificar:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      database:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: fastapply
+          POSTGRES_PASSWORD: fastapply
+          POSTGRES_DB: fastapply
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U fastapply"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
     defaults:
       run:
         working-directory: backend

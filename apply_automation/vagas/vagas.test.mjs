@@ -477,33 +477,62 @@ test('descoberta: buscas incluem os ATS novos', () => {
     )
 })
 
-test('Greenlegis (empresa do usuário) nunca passa: nome com espaço, sufixo, acento, maiúsculas ou slug em qualquer ATS', () => {
-  for (const nome of ['Green Legis', 'GreenLegis Tecnologia', 'GREENLÉGIS', 'green-legis', 'Greenlegis Tecnologia Ltda.', 'greenlegis'])
-    assert.equal(empresaBloqueada(nome), true, nome)
-  for (const nome of ['Green Energy', 'Legis Labs', 'Acme', '', null]) assert.equal(empresaBloqueada(nome), false, String(nome))
-  assert.equal(empresaBloqueada('Anyone AI', ['anyone-ai']), true)
+test('empresa de bloqueadas.json nunca passa: nome com espaço, sufixo, acento, maiúsculas ou slug em qualquer ATS', () => {
+  const bloqueadas = ['atualtech', 'spam-co']
+  for (const nome of ['Atual Tech', 'AtualTech Tecnologia', 'ATUAL TÉCH', 'atual-tech', 'Atualtech Tecnologia Ltda.', 'atualtech'])
+    assert.equal(empresaBloqueada(nome, bloqueadas), true, nome)
+  for (const nome of ['Atual Energy', 'Tech Labs', 'Acme', '', null]) assert.equal(empresaBloqueada(nome, bloqueadas), false, String(nome))
+  assert.equal(empresaBloqueada('Spam Co', bloqueadas), true)
   assert.equal(empresaBloqueada('Datadog', ['ai']), false)
-  assert.equal(normalizarEmpresa('GreenLégis Tecnologia'), 'greenlegistecnologia')
+  assert.equal(normalizarEmpresa('AtualTéch Tecnologia'), 'atualtechtecnologia')
   const agora = Date.UTC(2026, 9, 20, 12)
   const base = { remoto: true, publicada: '2026-10-19T10:00:00Z', local: 'Remote', titulo: 'Software Engineer' }
   const vagas = [
     ...['ashby', 'greenhouse', 'lever', 'workable', 'smartrecruiters', 'recruitee', 'teamtailor'].map((ats, i) => ({
       ...base,
       ats,
-      slug: 'greenlegis',
+      slug: 'atualtech',
       empresa: 'Qualquer',
-      id: `${ats}:greenlegis:${i}`,
+      id: `${ats}:atualtech:${i}`,
       url: `u/g${i}`,
     })),
-    { ...base, ats: 'linkedin', slug: 'x', empresa: 'Green Legis', id: 'linkedin:x:1', url: 'u/l1' },
-    { ...base, ats: 'gupy', slug: 'y', empresa: 'GreenLegis Tecnologia', id: 'gupy:y:1', url: 'u/p1' },
-    { ...base, ats: 'linkedin', slug: 'z', empresa: 'GREENLÉGIS', id: 'linkedin:z:1', url: 'u/l2' },
+    { ...base, ats: 'linkedin', slug: 'x', empresa: 'Atual Tech', id: 'linkedin:x:1', url: 'u/l1' },
+    { ...base, ats: 'gupy', slug: 'y', empresa: 'AtualTech Tecnologia', id: 'gupy:y:1', url: 'u/p1' },
+    { ...base, ats: 'linkedin', slug: 'z', empresa: 'ATUAL TÉCH', id: 'linkedin:z:1', url: 'u/l2' },
     { ...base, ats: 'ashby', slug: 'acme', empresa: 'Acme', id: 'ashby:acme:1', url: 'u/a1' },
   ]
   assert.deepEqual(
-    filtrar(vagas, { agora, dias: 3 }).map((vaga) => vaga.id),
+    filtrar(vagas, { agora, dias: 3, bloqueadas }).map((vaga) => vaga.id),
     ['ashby:acme:1'],
   )
+  // Sem bloqueadas.json, nada é bloqueado: nenhuma empresa fica fixa no código.
+  assert.equal(filtrar(vagas, { agora, dias: 3 }).length, 4)
+})
+
+test('cargos.json: o filtro usa os cargos e os termos "fora" da pessoa; sem ele, o padrão', () => {
+  const cargos = { cargos: ['product designer', 'ux designer'], fora: ['staff'] }
+  assert.equal(cargoServe('Senior Product Designer', cargos), true)
+  assert.equal(cargoServe('UX Designer (Remote)', cargos), true)
+  assert.equal(cargoServe('Staff Product Designer', cargos), false)
+  assert.equal(cargoServe('Backend Engineer', cargos), false)
+  assert.equal(cargoServe('Product Designer'), false)
+  assert.equal(cargoServe('Backend Engineer'), true)
+  const agora = Date.UTC(2026, 9, 20, 12)
+  const base = { remoto: true, publicada: '2026-10-19T10:00:00Z', local: 'Remote' }
+  const vagas = [
+    { ...base, ats: 'ashby', slug: 'a', empresa: 'A', id: 'ashby:a:1', url: 'u/1', titulo: 'Product Designer' },
+    { ...base, ats: 'ashby', slug: 'b', empresa: 'B', id: 'ashby:b:1', url: 'u/2', titulo: 'Backend Engineer' },
+  ]
+  assert.deepEqual(
+    filtrar(vagas, { agora, dias: 3, cargos }).map((v) => v.id),
+    ['ashby:a:1'],
+  )
+  assert.deepEqual(
+    filtrar(vagas, { agora, dias: 3 }).map((v) => v.id),
+    ['ashby:b:1'],
+  )
+  const buscas = buscasDoDia(0, 70, cargos)
+  assert.ok(buscas.every((b) => /product designer|ux designer/.test(b)))
 })
 
 test('filtro descarta o lixo do funil de 25/10: BJAK, Jobgether (pelo nome, em qualquer fonte) e Speechify repetida por país', () => {

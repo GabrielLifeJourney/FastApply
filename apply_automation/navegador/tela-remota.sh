@@ -2,7 +2,7 @@
 # Tela remota do Chrome da VPS para um login de verdade num perfil do `nav` (ex.: Google do Flow).
 # Roda no HOST da VPS (ssh vps). Sobe um container ao lado da ponte, da mesma imagem (mesmo Chrome),
 # com Xvfb + x11vnc + noVNC só em 127.0.0.1:6080, e abre o Chrome com /dados/perfis/<servico>.
-# O usuário acessa por túnel SSH: ssh -L 6080:localhost:6080 lucas@76.13.167.76
+# A pessoa acessa por túnel SSH: ssh -L 6080:localhost:6080 <usuario>@<host da VPS>
 #   e abre http://localhost:6080/vnc.html
 # Uso: tela-remota.sh <servico> [url]     |  tela-remota.sh parar
 set -eu
@@ -57,4 +57,4 @@ docker run -d --name "$nome" --hostname "$nome" --user node -p 127.0.0.1:6080:60
       --user-data-dir="$perfil" "$URL"' >/dev/null
 sleep 4
 docker ps --filter name="$nome" --format '{{.Names}} {{.Status}}'
-echo "pronto: ssh -L 6080:localhost:6080 lucas@76.13.167.76  →  http://localhost:6080/vnc.html"
+echo "pronto: ssh -L 6080:localhost:6080 <usuario>@<host da VPS>  →  http://localhost:6080/vnc.html"

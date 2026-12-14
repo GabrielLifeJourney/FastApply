@@ -1,6 +1,6 @@
 # AutoApply (core)
 
-Núcleo da candidatura automática, extraído do Second Brain em 2026-10-27. Só o motor: sem LP, sem plataforma, sem tracker e sem nenhum dado do usuário (respostas, currículo, sessões e tokens ficam em `dados/`, fora do git).
+Núcleo da candidatura automática do FastApply. Só o motor: sem LP, sem plataforma, sem tracker e sem nenhum dado do usuário (respostas, currículo, sessões e tokens ficam em `dados/`, fora do git).
 
 ## O que tem
 
@@ -14,7 +14,7 @@ Núcleo da candidatura automática, extraído do Second Brain em 2026-10-27. Só
 | `vagas/adiar.mjs`           | Lista de vagas adiadas (captcha, pergunta aberta) com as respostas prontas                                                                               |
 | `curriculo/camaleao.mjs`    | Currículo camaleão: reescreve o `.tex` base para a vaga com um agente, valida que nada foi inventado (contra `fatos.txt`) e compila o PDF com o Tectonic |
 | `navegador/`                | `nav`: agent-browser com perfil persistente do Chrome por serviço; `tela-*`: tela remota (noVNC) para login e captcha                                    |
-| `AGENTS.md`                 | O procedimento completo que o agente segue (rotina de busca e de candidatura)                                                                            |
+| `AGENTS.md`                 | Como trabalhar no robô: peças, comandos, rotina de busca e de candidatura e as regras do produto                                                         |
 | `docs/`                     | Notas do currículo camaleão e do navegador                                                                                                               |
 
 ## Rodar
@@ -24,18 +24,29 @@ Requisitos: Node 22+, [agent-browser](https://github.com/vercel-labs/agent-brows
 ```sh
 npm install             # ferramentas de desenvolvimento
 cp .env.example .env    # ajuste os caminhos
-npm test                # 107 testes; os 14 do camaleão só rodam quando houver dados/curriculos
+npm test                # 121 testes; os 14 do camaleão só rodam quando houver dados/curriculos
 node vagas/vagas.mjs buscar --dias 3 --limite 20
 node vagas/candidatar.mjs envios
 ```
 
-Dados do usuário em `dados/` (ignorado pelo git): `curriculos/base/*.tex`, `curriculos/fatos.txt`, `vagas/respostas.json`, `vagas/bloqueadas.json` e os perfis do navegador em `perfis/`.
+Dados do usuário em `dados/` (ignorado pelo git): `curriculos/base/*.tex`, `curriculos/fatos.txt`, `vagas/respostas.json`, `vagas/bloqueadas.json`, `vagas/cargos.json` e os perfis do navegador em `perfis/`.
+
+## Sua configuração
+
+Nada de uma pessoa fica no código: as regras são suas e moram em `VAGAS_DIR` (`./dados/vagas` no `.env.example`) e no `.env`.
+
+| O quê                                 | Onde                                                    | Sem configurar                                                  |
+| ------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------- |
+| Empresas bloqueadas                   | `bloqueadas.json` (modelo em `bloqueadas.exemplo.json`) | Nenhuma empresa bloqueada                                       |
+| Cargos e termos de busca              | `cargos.json` (modelo em `cargos.exemplo.json`)         | Padrão de desenvolvimento de software (backend, full stack, IA) |
+| Nome do PDF anexado                   | `CURRICULO_PDF_NOME`                                    | `Resume.pdf`                                                    |
+| Agente do camaleão                    | `CAMALEAO_AGENTE` e `CAMALEAO_AGENTE_ARGS`              | Claude Code (`CLAUDE_BIN`, `CAMALEAO_MODELO`)                   |
+| Ferramentas obrigatórias no currículo | `CAMALEAO_FERRAMENTAS`                                  | Nenhuma                                                         |
+
+- `bloqueadas.json` é uma lista de nomes ou slugs (`["empresa-onde-trabalho"]`). Vale em todas as fontes e de novo na página, logo antes do clique final. Grafia não importa: `Acme Tech`, `ACME-TECH` e `acmetech` são a mesma.
+- `cargos.json` tem `cargos` (o que buscar, em qualquer idioma) e `fora` (o que descartar, opcional). Os cargos viram os termos de busca do LinkedIn, da Gupy e da descoberta de empresas, e o filtro do título.
+- Arquivo quebrado (JSON inválido, lista vazia) para o robô com uma mensagem dizendo o que corrigir: ele nunca segue em silêncio com regras que você não escolheu.
 
 ## Herdado do uso pessoal (a generalizar)
 
-- `vagas/fontes/comum.mjs`: `SEMPRE_BLOQUEADAS` traz a empresa atual do autor; vira configuração.
-- Cargos e termos de busca (`CARGOS_EN` no LinkedIn, `TERMOS` na Gupy, filtros em `vagas.mjs`) são do perfil do autor (Software, Backend, AI Engineer).
-- `curriculo/camaleao.mjs`: `FERRAMENTAS_AGENTICAS`, nome padrão do PDF e o agente (`claude -p`) ainda são fixos; o camaleão deveria aceitar qualquer agente ou chave de API.
 - Captcha assistido e aviso usam SSH para um host (`AUTOAPPLY_SSH_HOST`); no local, trocar por abrir o navegador visível.
-- Testes usam dados de exemplo do autor (nomes e empresa) como fixture.
-- `AGENTS.md` é a skill original do Second Brain e cita caminhos e rotinas de lá (Applika, WhatsApp, `/dados`); reescrever para o produto.

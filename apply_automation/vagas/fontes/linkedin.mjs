@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Fonte LinkedIn das vagas: busca pela API guest pública (sem login) só de vagas remotas com Candidatura
-// simplificada (Easy Apply) e envio pelo navegador da ponte (`nav linkedin`, perfil persistente logado).
-// Skill: 02-Habilidades/buscar-vagas.md. Contrato das fontes: nome, buscar, serve, enviar, empresaBloqueada.
+// simplificada (Easy Apply) e envio pelo navegador (`nav linkedin`, perfil persistente logado).
+// Procedimento: AGENTS.md. Contrato das fontes: nome, buscar, serve, enviar, empresaBloqueada.
 //
-// Uso direto (no container da ponte; dados em /dados/vagas, ou VAGAS_DIR):
+// Uso direto (dados em VAGAS_DIR, padrão /dados/vagas):
 //   node fontes/linkedin.mjs buscar [--dias 3] [--limite 40]   vagas novas (JSON)
 //   node fontes/linkedin.mjs enviar <id|url> --pdf <curriculo.pdf> [--seco] [< respostas.json]
 //   node fontes/linkedin.mjs placar                            envios de hoje contra o teto diário
 //
-// Regras: nunca se candidata à empresa onde o usuário trabalha (Greenlegis) nem às de bloqueadas.json: a
+// Regras: nunca se candidata às empresas de bloqueadas.json: a
 // checagem vale no buscar e de novo no enviar, lendo a empresa da própria página logo antes do clique final.
 // Nunca inventa resposta: pergunta obrigatória sem resposta conhecida devolve "erro-campos" com a lista.
 // Teto diário baixo (LINKEDIN_TETO, padrão 15) contado em linkedin-envios.json, para não arriscar a conta.
@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { empresaBloqueada, normalizarEmpresa, lerBloqueadas as lerBloqueadasComum } from './comum.mjs'
+import { cargoConfigurado, empresaBloqueada, normalizarEmpresa, lerBloqueadas as lerBloqueadasComum, lerCargos as lerCargosComum } from './comum.mjs'
 
 export const nome = 'linkedin'
 export const TETO_DIA = Number(process.env.LINKEDIN_TETO || 15)
@@ -32,8 +32,8 @@ const dormirPadrao = (ms) => new Promise((ok) => setTimeout(ok, ms))
 
 // ---------- Empresas bloqueadas ----------
 
-// Normalização e bloqueio (Greenlegis sempre; slugs de bloqueadas.json) vêm de comum.mjs, iguais em todas as fontes.
-export { SEMPRE_BLOQUEADAS, normalizarEmpresa, empresaBloqueada } from './comum.mjs'
+// Normalização e bloqueio (slugs de bloqueadas.json) vêm de comum.mjs, iguais em todas as fontes.
+export { normalizarEmpresa, empresaBloqueada } from './comum.mjs'
 
 function lerJson(nomeArquivo, padrao) {
   const caminho = join(dir(), nomeArquivo)
@@ -54,6 +54,7 @@ function gravarJson(nomeArquivo, dados) {
 }
 
 export const lerBloqueadas = () => lerBloqueadasComum(dir())
+export const lerCargos = () => lerCargosComum(dir())
 
 // ---------- Identificação ----------
 
@@ -186,10 +187,13 @@ const CARGO_PROVAVEL = /\b(engineer|engineering|developer|dev|swe|programmer|eng
 const CARGO_FORA =
   /\b(staff|principal|distinguished|lead|tech lead|l[ií]der|lideran[cç]a|manager|gerente|head|director|diretor(?:a)?|vp|intern|internship|est[aá]gi[oa]|estagi[aá]ri[oa]|trainee|apprentice|jovem aprendiz|qa|quality|tester|test|testes|sdet|sales|vendas|comercial|support|suporte|customer|designer|recruit\w*|recrutador(?:a)?|data scien\w*|cientista|hardware|mechanical|mec[aâ]nic[oa]|electrical|el[eé]tric[oa]|civil|firmware|embedded|sap|salesforce|mainframe|cobol)\b/i
 
-export function cargoProvavel(titulo) {
+// Com cargos.json (lerCargos), valem só os cargos e os termos "fora" da pessoa; sem ele, o padrão acima.
+export function cargoProvavel(titulo, cargos = null) {
+  if (cargos) return cargoConfigurado(titulo, cargos)
   return CARGO_PROVAVEL.test(String(titulo ?? '')) && !CARGO_FORA.test(String(titulo ?? ''))
 }
 
+// Cargos padrão da busca, quando a pessoa não tem cargos.json.
 const CARGOS_EN = ['software engineer', 'backend engineer', 'full stack engineer', 'AI engineer', 'python developer', 'node.js developer']
 const CARGOS_PT = [
   'engenheiro de software',
@@ -200,10 +204,13 @@ const CARGOS_PT = [
   'desenvolvedor node',
 ]
 // Brasil (geoId 106057199) com cargos em pt e en; mundo (92000000) só em inglês. f_WT=2 remoto, f_AL Easy Apply.
-export function buscasDaRodada() {
+// Com cargos.json, os cargos da pessoa nos dois locais.
+export function buscasDaRodada(cargos = null) {
   const buscas = []
-  for (const termo of [...CARGOS_EN, ...CARGOS_PT]) buscas.push({ termo, local: 'Brazil', geoId: '106057199' })
-  for (const termo of CARGOS_EN) buscas.push({ termo, local: 'Worldwide', geoId: '92000000' })
+  const brasil = cargos?.cargos ?? [...CARGOS_EN, ...CARGOS_PT]
+  const mundo = cargos?.cargos ?? CARGOS_EN
+  for (const termo of brasil) buscas.push({ termo, local: 'Brazil', geoId: '106057199' })
+  for (const termo of mundo) buscas.push({ termo, local: 'Worldwide', geoId: '92000000' })
   return buscas
 }
 
@@ -259,7 +266,8 @@ export async function buscar({
   fetchFn = fetch,
   dormir = dormirPadrao,
   esperaBase = 8000,
-  buscas = buscasDaRodada(),
+  cargos = lerCargos(),
+  buscas = buscasDaRodada(cargos),
 } = {}) {
   const bloqueadas = lerBloqueadas()
   const vistas = lerJson('vistas.json', {})
@@ -281,7 +289,7 @@ export async function buscar({
           estat.bloqueadas++
           continue
         }
-        if (!cartaoServe(cartao, vistas)) continue
+        if (!cartaoServe(cartao, vistas, cargos)) continue
         candidatas.set(cartao.jobId, cartao)
       }
       if (cartoes.length < 10) break
@@ -337,8 +345,8 @@ export async function buscar({
   return vagas
 }
 
-function cartaoServe(cartao, vistas) {
-  if (!cartao.titulo || !cargoProvavel(cartao.titulo)) return false
+function cartaoServe(cartao, vistas, cargos) {
+  if (!cartao.titulo || !cargoProvavel(cartao.titulo, cargos)) return false
   const url = urlDaVaga(cartao.jobId)
   if (vistas[url]) return false
   // O id leva o slug, que pode mudar entre o cartão e a página: confere pelo número da vaga também.
