@@ -1,6 +1,6 @@
 # AutoApply (core)
 
-Núcleo da candidatura automática, extraído do Second Brain em 2026-10-27. Só o motor: sem LP, sem plataforma, sem tracker e sem nenhum dado do usuário (respostas, currículo, sessões e tokens ficam em `dados/`, fora do git).
+Núcleo da candidatura automática do FastApply. Só o motor: sem LP, sem plataforma, sem tracker e sem nenhum dado do usuário (respostas, currículo, sessões e tokens ficam em `dados/`, fora do git).
 
 ## O que tem
 
@@ -14,7 +14,7 @@ Núcleo da candidatura automática, extraído do Second Brain em 2026-10-27. Só
 | `vagas/adiar.mjs`           | Lista de vagas adiadas (captcha, pergunta aberta) com as respostas prontas                                                                               |
 | `curriculo/camaleao.mjs`    | Currículo camaleão: reescreve o `.tex` base para a vaga com um agente, valida que nada foi inventado (contra `fatos.txt`) e compila o PDF com o Tectonic |
 | `navegador/`                | `nav`: agent-browser com perfil persistente do Chrome por serviço; `tela-*`: tela remota (noVNC) para login e captcha                                    |
-| `AGENTS.md`                 | O procedimento completo que o agente segue (rotina de busca e de candidatura)                                                                            |
+| `AGENTS.md`                 | Como trabalhar no robô: peças, comandos, rotina de busca e de candidatura e as regras do produto                                                         |
 | `docs/`                     | Notas do currículo camaleão e do navegador                                                                                                               |
 
 ## Rodar
@@ -24,7 +24,7 @@ Requisitos: Node 22+, [agent-browser](https://github.com/vercel-labs/agent-brows
 ```sh
 npm install             # ferramentas de desenvolvimento
 cp .env.example .env    # ajuste os caminhos
-npm test                # 117 testes; os 14 do camaleão só rodam quando houver dados/curriculos
+npm test                # 121 testes; os 14 do camaleão só rodam quando houver dados/curriculos
 node vagas/vagas.mjs buscar --dias 3 --limite 20
 node vagas/candidatar.mjs envios
 ```
@@ -50,4 +50,3 @@ Nada de uma pessoa fica no código: as regras são suas e moram em `VAGAS_DIR` (
 ## Herdado do uso pessoal (a generalizar)
 
 - Captcha assistido e aviso usam SSH para um host (`AUTOAPPLY_SSH_HOST`); no local, trocar por abrir o navegador visível.
-- `AGENTS.md` é a skill original do Second Brain e cita caminhos e rotinas de lá (Applika, WhatsApp, `/dados`); reescrever para o produto.
