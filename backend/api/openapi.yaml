@@ -1,15 +1,7 @@
 openapi: 3.1.0
 info:
-  title: API do FastApply
+  title: FastApply API
   version: 1.0.0
-  description: |
-    O login é pelo Discord, e só entra quem é membro do servidor da Acelera Dev.
-
-    Para testar aqui, abra [/v1/auth/discord](/v1/auth/discord) numa aba, entre e volte para esta página.
-    O navegador passa a enviar o cookie da sessão sozinho.
-servers:
-  - url: /
-    description: Este mesmo endereço
 tags:
   - name: Login
   - name: Conta
