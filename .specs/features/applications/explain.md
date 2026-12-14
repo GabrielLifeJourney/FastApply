@@ -2,7 +2,11 @@
 
 Medido em 2026-12-14 no PostgreSQL 18, com 40.000 candidaturas e 120.000 etapas: 10.000 de uma conta e 30.000 de outras 30.
 
-Nenhuma consulta lê uma tabela inteira. Os dois planos que o PostgreSQL pode usar foram conferidos: olhando os valores do filtro e sem olhar. A tabela mostra o tempo do mais lento.
+Com esses dados, e depois de um `VACUUM ANALYZE`, nenhuma consulta lê uma tabela inteira.
+
+**Quando a contagem lê a tabela inteira:** se a conta tem quase todas as candidaturas do banco, ou antes do primeiro `VACUUM`, que o PostgreSQL roda sozinho. Nesses casos, ler tudo custa menos do que usar o índice: a contagem levou no máximo 2,5 ms. A página usou índice em todos os casos medidos.
+
+Os dois planos que o PostgreSQL pode usar foram conferidos: olhando os valores do filtro e sem olhar. A tabela mostra o tempo do mais lento.
 
 | Filtro | Página de 100 | Contagem |
 | --- | --- | --- |
@@ -13,7 +17,7 @@ Nenhuma consulta lê uma tabela inteira. Os dois planos que o PostgreSQL pode us
 | Etapa | 1,1 ms | 12,9 ms |
 | Busca, etapa e plataforma | 2,2 ms | 1,8 ms |
 
-Para repetir, em `backend/`: `go test -v -run Indexes ./internal/database/queries`. O teste falha se uma das consultas voltar a ler uma tabela inteira.
+Para repetir, em `backend/`: `go test -v -run Indexes ./internal/database/queries`. O teste falha se, com esses dados, uma das consultas voltar a ler uma tabela inteira.
 
 ## Página sem filtro
 

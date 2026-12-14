@@ -2,8 +2,8 @@
 
 **Approved**: 2026-12-14 - user: "aprovo"
 **Settled mid-build:** none
-**Review:** pendente
-**Fix pass:** pendente
+**Review:** sent at 9393042
+**Fix pass:** done - `explain.md` agora diz quando a contagem lê a tabela inteira (14); nenhum código mudou
 **Break the plan:** round 1 - critical: 0 - nada a mudar. High: 2, os dois aceitos - aba desatualizada fazia o Desfazer apagar uma mudança antiga, e notas novas eram trocadas por texto velho: mudar etapa e notas passa a exigir a `atualizadaEm` que a pessoa está vendo (15, 16, 19, door 5). De fora da lista dele: `POST` com `etapa` inválida era aceito em silêncio, agora é recusado (5)
 
 ## Problem
