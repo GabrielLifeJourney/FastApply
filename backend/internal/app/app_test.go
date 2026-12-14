@@ -37,7 +37,7 @@ func TestRealDiscordHasNoFakePageAndUsesSafeCookies(t *testing.T) {
 	recorder = httptest.NewRecorder()
 	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "https://fastapply.test/v1/auth/discord", nil))
 	if location := recorder.Header().Get("Location"); !strings.HasPrefix(location, "https://discord.com/oauth2/authorize?") ||
-		!strings.Contains(location, url.QueryEscape("https://fastapply.test/v1/auth/discord/retorno")) {
+		!strings.Contains(location, url.QueryEscape("https://fastapply.test/v1/auth/discord/callback")) {
 		t.Errorf("login goes to %q", location)
 	}
 	cookies := recorder.Result().Cookies()
@@ -86,12 +86,12 @@ func TestFakeDiscordLogsInOnlyOnLocalHosts(t *testing.T) {
 		t.Fatalf("fake page answered %d", page.StatusCode)
 	}
 	state := start.Header.Get("Location")[strings.Index(start.Header.Get("Location"), "state="):]
-	back := "http://localhost:8080/v1/auth/discord/retorno?code=falso:maria&" + state
+	back := "http://localhost:8080/v1/auth/discord/callback?code=falso:maria&" + state
 	if end := get(back, start.Cookies()); end.Header.Get("Location") != "http://localhost:5173" {
 		t.Errorf("login ended at %q", end.Header.Get("Location"))
 	}
 
-	for _, path := range []string{"/v1/auth/discord", "/v1/auth/discord/retorno", "/v1/conta", "/v1/dev/discord"} {
+	for _, path := range []string{"/v1/auth/discord", "/v1/auth/discord/callback", "/v1/account", "/v1/dev/discord"} {
 		if outside := get("http://exposto.test"+path, start.Cookies()); outside.StatusCode != http.StatusForbidden {
 			t.Errorf("%s answered %d to an outside host", path, outside.StatusCode)
 		}

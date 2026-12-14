@@ -1,7 +1,7 @@
 # Login com Discord (#5)
 
 **Approved**: 2026-12-14 - user: "aprovado"
-**Settled mid-build:** o contrato da #4 entrou na `main` depois da aprovação, com outro formato de erro e com Bearer. Formato: "Manter a RFC 9457". Sessão do portal: "Cookie HttpOnly (Recomendado)", com a parte de autenticação do contrato da #4 ajustada aqui; o formato de erro dele fica para o usuário combinar com o autor. "LEMBRANDO DE SER EM INGLES O CODIGO": AD-005, e as tabelas das doors 1 e 2 passam a `account` e `session`
+**Settled mid-build:** o contrato da #4 entrou na `main` depois da aprovação, com outro formato de erro e com Bearer. Formato: "Manter a RFC 9457". Sessão do portal: "Cookie HttpOnly (Recomendado)", com a parte de autenticação do contrato da #4 ajustada aqui; o formato de erro dele fica para o usuário combinar com o autor. "LEMBRANDO DE SER EM INGLES O CODIGO": AD-005, e as tabelas das doors 1 e 2 passam a `account` e `session`. Depois da revisão, "padronize em ingles": as rotas de login, conta e sessões passam a ter nome em inglês
 **Review:** sent at 2904fc3
 **Fix pass:** done - `API_ENDERECO` e `DISCORD_SERVIDOR_ID` malformados param a subida junto com as outras variáveis, sem mostrar o valor
 **Break the plan:** round 1 - critical: 1 - bloqueio por IP servia para bloquear outras pessoas: pedido forjado deixa de contar e `API_PROXIES` é obrigatória em produção (22, 23). High: 7, todos aceitos - Discord de mentira só em endereço local (11); `pending` ausente definido (9); recusa decidida pelo `code` do Discord e com User-Agent (8, 10); um cookie por tentativa (6, 7); token não é revogado (5); prazo único de 8 s (10); portal e API no mesmo endereço (19)
@@ -49,7 +49,7 @@ Reaproveita o servidor, a configuração por variáveis e o log de pedidos que j
 
 1. `GET /v1/auth/discord` -> `servidor.Novo` (exists) - leva ao pacote `auth`
 2. `internal/auth` (new) - confere o bloqueio por IP, cria o `state`, grava num cookie só dessa tentativa e redireciona ao Discord
-3. `GET /v1/auth/discord/retorno` -> `internal/auth` (new) - confere o `state` contra o cookie dessa tentativa e apaga só ele
+3. `GET /v1/auth/discord/callback` -> `internal/auth` (new) - confere o `state` contra o cookie dessa tentativa e apaga só ele
 4. `internal/discord` (new) - troca o código, lê a pessoa e confere se é membro, tudo em até 8 segundos
 5. `internal/auth` (new) - persiste `conta` e `sessao` (door 1, door 2)
 6. out: 302 para o portal, com o cookie de sessão ou com `?erro_login=<codigo>`
@@ -65,12 +65,12 @@ sequenceDiagram
     N->>S: 1. GET /v1/auth/discord
     S->>A: 2. confere bloqueio, cria state
     A-->>N: 302 para o Discord + cookie do state
-    N->>A: 3. GET /v1/auth/discord/retorno
+    N->>A: 3. GET /v1/auth/discord/callback
     A->>D: 4. troca o código, lê pessoa e membro
     D-->>A: membro ou recusa
     A->>B: 5. grava conta e sessao
     A-->>N: 6. 302 para o portal + cookie de sessão
-    N->>A: 7. GET /v1/conta com o cookie
+    N->>A: 7. GET /v1/account com o cookie
     A->>B: sessão válida?
     A-->>N: 200 com a própria conta, ou 401
 ```
@@ -120,11 +120,11 @@ Sair do servidor não derruba a sessão aberta: ela vale até vencer, no máximo
 | Route | In | Out | Status | Who |
 | --- | --- | --- | --- | --- |
 | `GET /v1/auth/discord` | - | redireciona ao Discord | `302`, `429` | anyone |
-| `GET /v1/auth/discord/retorno` | `code`, `state`, `error` | redireciona ao portal, com `erro_login` se falhar | `302`, `429` | anyone |
-| `POST /v1/auth/sair` | - | - | `204`, `401`, `403` | quem tem sessão; sem ela, 401; origem estranha, 403 |
-| `GET /v1/conta` | - | `id`, `usuario`, `nome`, `foto_url`, `criada_em` | `200`, `401` | quem tem sessão; sem ela, 401 |
-| `GET /v1/sessoes` | - | lista de `id`, `navegador`, `criada_em`, `expira_em`, `atual` | `200`, `401` | quem tem sessão; sem ela, 401 |
-| `DELETE /v1/sessoes/{id}` | `id` | - | `204`, `401`, `403`, `404` | a dona da sessão; outra conta recebe 404 |
+| `GET /v1/auth/discord/callback` | `code`, `state`, `error` | redireciona ao portal, com `erro_login` se falhar | `302`, `429` | anyone |
+| `POST /v1/auth/logout` | - | - | `204`, `401`, `403` | quem tem sessão; sem ela, 401; origem estranha, 403 |
+| `GET /v1/account` | - | `id`, `usuario`, `nome`, `foto_url`, `criada_em` | `200`, `401` | quem tem sessão; sem ela, 401 |
+| `GET /v1/sessions` | - | lista de `id`, `navegador`, `criada_em`, `expira_em`, `atual` | `200`, `401` | quem tem sessão; sem ela, 401 |
+| `DELETE /v1/sessions/{id}` | `id` | - | `204`, `401`, `403`, `404` | a dona da sessão; outra conta recebe 404 |
 | `GET /openapi.yaml` | - | contrato OpenAPI 3.1 | `200` | anyone |
 | `GET /docs` | - | Swagger UI | `200` | anyone |
 
@@ -151,7 +151,7 @@ Com o Discord de mentira, a pessoa entra pelo navegador e vê a própria conta.
 **Acceptance Criteria**
 
 1. WHEN uma pessoa membro conclui o retorno do Discord THEN o sistema SHALL criar a sessão, gravar o cookie e redirecionar com 302 para `PORTAL_URL`
-2. WHEN a pessoa com sessão válida pede `GET /v1/conta` THEN o sistema SHALL responder 200 com a própria conta
+2. WHEN a pessoa com sessão válida pede `GET /v1/account` THEN o sistema SHALL responder 200 com a própria conta
    - sem nome de exibição no Discord → `nome` é o nome de usuário; sem foto → `foto_url` é `null`
 3. WHEN a mesma pessoa entra de novo THEN o sistema SHALL manter o mesmo `id` de conta e atualizar `usuario`, `nome` e foto
    - dois primeiros logins ao mesmo tempo → uma conta só
@@ -185,9 +185,9 @@ A pessoa sai, vê onde está logada e encerra só o que é dela.
 
 **Acceptance Criteria**
 
-14. WHEN a pessoa usa `POST /v1/auth/sair` THEN o sistema SHALL responder 204, apagar o cookie e recusar a sessão antiga com 401; as outras sessões dela continuam valendo
-15. WHEN a pessoa pede `GET /v1/sessoes` THEN o sistema SHALL listar só as sessões válidas da própria conta, da mais nova para a mais antiga, com `atual: true` só na do pedido
-16. IF a pessoa pede `DELETE /v1/sessoes/{id}` com o id de outra conta, um id que não existe ou um id malformado THEN o sistema SHALL responder o mesmo 404 `nao_encontrado`, e a sessão da outra conta continua valendo
+14. WHEN a pessoa usa `POST /v1/auth/logout` THEN o sistema SHALL responder 204, apagar o cookie e recusar a sessão antiga com 401; as outras sessões dela continuam valendo
+15. WHEN a pessoa pede `GET /v1/sessions` THEN o sistema SHALL listar só as sessões válidas da própria conta, da mais nova para a mais antiga, com `atual: true` só na do pedido
+16. IF a pessoa pede `DELETE /v1/sessions/{id}` com o id de outra conta, um id que não existe ou um id malformado THEN o sistema SHALL responder o mesmo 404 `nao_encontrado`, e a sessão da outra conta continua valendo
 17. WHEN a pessoa encerra uma sessão própria pelo id THEN o sistema SHALL responder 204, e aquela sessão passa a receber 401
 18. IF um `POST` ou `DELETE` do navegador vem de uma origem que não é a da API nem a do portal THEN o sistema SHALL responder 403 `origem_recusada` sem executar
 

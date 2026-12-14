@@ -31,7 +31,7 @@ As tabelas são criadas sozinhas. Para conferir, abra http://localhost:8080/heal
 1. Abra http://localhost:8080/v1/auth/discord.
 2. Escolha uma pessoa na página do **Discord de mentira**. Ele vem ligado no `.env.example`, para ninguém precisar de credencial.
 3. Você volta para o endereço do portal. Se o portal não estiver no ar, o navegador mostra um erro, mas o login já valeu.
-4. Abra http://localhost:8080/v1/conta e veja a conta.
+4. Abra http://localhost:8080/v1/account e veja a conta.
 
 ### Ver as rotas
 
@@ -40,7 +40,7 @@ Com a API no ar, abra http://localhost:8080/docs. É o Swagger, com todas as rot
 ### Entrar com o Discord de verdade
 
 1. Em https://discord.com/developers/applications, crie um aplicativo.
-2. Em **OAuth2 > Redirects**, adicione `http://localhost:8080/v1/auth/discord/retorno`.
+2. Em **OAuth2 > Redirects**, adicione `http://localhost:8080/v1/auth/discord/callback`.
 3. No `.env`, mude `DISCORD_FALSO` para `false` e preencha `DISCORD_CLIENT_ID` e `DISCORD_CLIENT_SECRET`.
 
 Só entra quem é membro do servidor em `DISCORD_SERVIDOR_ID`. Não precisa de bot. Quem hospeda a própria cópia usa o ID do próprio servidor.
@@ -91,7 +91,7 @@ Dez logins recusados do mesmo IP em 15 minutos bloqueiam novas tentativas dele p
 | `internal/problem/` | Formato único de erro, o da RFC 9457 |
 | `internal/servidor/` | Servidor HTTP, rotas e registro dos pedidos |
 
-Cada assunto novo, como candidaturas, ganha a própria pasta em `internal/`, com os testes ao lado do código. Código novo é em inglês. Rotas, campos do JSON e mensagens para as pessoas são em português.
+Cada assunto novo, como candidaturas, ganha a própria pasta em `internal/`, com os testes ao lado do código. Código novo e rotas são em inglês. Campos do JSON e mensagens para as pessoas são em português.
 
 ### Mudar o banco
 

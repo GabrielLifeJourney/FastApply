@@ -69,7 +69,7 @@ paths:
               $ref: '#/components/headers/Location'
         '429':
           $ref: '#/components/responses/MuitasTentativas'
-  /v1/auth/discord/retorno:
+  /v1/auth/discord/callback:
     get:
       tags: [Login]
       operationId: concluirLogin
@@ -112,7 +112,7 @@ paths:
               $ref: '#/components/headers/Location'
         '429':
           $ref: '#/components/responses/MuitasTentativas'
-  /v1/auth/sair:
+  /v1/auth/logout:
     post:
       tags: [Login]
       operationId: sair
@@ -129,7 +129,7 @@ paths:
           $ref: '#/components/responses/OrigemRecusada'
         '500':
           $ref: '#/components/responses/ErroInterno'
-  /v1/sessoes:
+  /v1/sessions:
     get:
       tags: [Conta]
       operationId: listarSessoes
@@ -150,7 +150,7 @@ paths:
           $ref: '#/components/responses/SemSessao'
         '500':
           $ref: '#/components/responses/ErroInterno'
-  /v1/sessoes/{id}:
+  /v1/sessions/{id}:
     delete:
       tags: [Conta]
       operationId: encerrarSessao
@@ -162,7 +162,7 @@ paths:
         - name: id
           in: path
           required: true
-          description: O `id` que veio em `GET /v1/sessoes`.
+          description: O `id` que veio em `GET /v1/sessions`.
           schema:
             type: string
       responses:
@@ -176,7 +176,7 @@ paths:
           $ref: '#/components/responses/NaoEncontrado'
         '500':
           $ref: '#/components/responses/ErroInterno'
-  /v1/conta:
+  /v1/account:
     get:
       tags: [Conta]
       operationId: verConta

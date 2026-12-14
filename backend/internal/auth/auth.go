@@ -15,7 +15,7 @@ import (
 	"github.com/lucasmarujo/FastApply/backend/internal/servidor"
 )
 
-const CallbackPath = "/v1/auth/discord/retorno"
+const CallbackPath = "/v1/auth/discord/callback"
 
 // Provider confirms who a person is. Identify only returns a Person for members of the community.
 type Provider interface {
@@ -62,10 +62,10 @@ func (a *Auth) Routes() []servidor.Route {
 	return []servidor.Route{
 		{Pattern: "GET /v1/auth/discord", Handler: a.limitAttempts(a.start)},
 		{Pattern: "GET " + CallbackPath, Handler: a.limitAttempts(a.callback)},
-		{Pattern: "POST /v1/auth/sair", Handler: a.sameSite(a.requireSession(a.logout))},
-		{Pattern: "GET /v1/conta", Handler: a.requireSession(a.account)},
-		{Pattern: "GET /v1/sessoes", Handler: a.requireSession(a.listSessions)},
-		{Pattern: "DELETE /v1/sessoes/{id}", Handler: a.sameSite(a.requireSession(a.endSession))},
+		{Pattern: "POST /v1/auth/logout", Handler: a.sameSite(a.requireSession(a.logout))},
+		{Pattern: "GET /v1/account", Handler: a.requireSession(a.account)},
+		{Pattern: "GET /v1/sessions", Handler: a.requireSession(a.listSessions)},
+		{Pattern: "DELETE /v1/sessions/{id}", Handler: a.sameSite(a.requireSession(a.endSession))},
 	}
 }
 

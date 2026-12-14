@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	logoutPath   = "/v1/auth/sair"
-	sessionsPath = "/v1/sessoes"
+	logoutPath   = "/v1/auth/logout"
+	sessionsPath = "/v1/sessions"
 )
 
 type session struct {

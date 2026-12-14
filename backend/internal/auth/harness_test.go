@@ -25,8 +25,8 @@ import (
 const (
 	portal       = "http://localhost:5173"
 	loginPath    = "/v1/auth/discord"
-	callbackPath = "/v1/auth/discord/retorno"
-	accountPath  = "/v1/conta"
+	callbackPath = "/v1/auth/discord/callback"
+	accountPath  = "/v1/account"
 )
 
 var (
