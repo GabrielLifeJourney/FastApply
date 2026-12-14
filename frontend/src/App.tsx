@@ -8,7 +8,9 @@ import { Topo } from './componentes/Topo'
 import { useAparencia } from './estado/aparencia'
 import { useRobo } from './estado/robo'
 import { type Rota, useRota } from './estado/rota'
+import { useSessao } from './estado/sessao'
 import { cn } from './lib/cn'
+import Entrar from './telas/Entrar'
 
 const TELAS: Record<Rota, ReturnType<typeof lazy>> = {
   hoje: lazy(() => import('./telas/Hoje')),
@@ -22,6 +24,14 @@ const TELAS: Record<Rota, ReturnType<typeof lazy>> = {
 }
 
 export function App() {
+  const dentro = useSessao((s) => s.situacao === 'dentro')
+  useEffect(() => {
+    void useSessao.getState().carregar()
+  }, [])
+  return dentro ? <Portal /> : <Entrar />
+}
+
+function Portal() {
   const rota = useRota()
   const rolagem = useRef<HTMLElement>(null)
   const Tela = TELAS[rota]

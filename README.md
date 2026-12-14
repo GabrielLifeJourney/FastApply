@@ -22,7 +22,7 @@ O FastApply cuida da parte repetitiva de procurar emprego. Ele acha vagas remota
 
 **Vem aí:** a automação também vai mandar um e-mail para o recrutador, mostrando interesse na vaga e com o currículo adaptado em PDF.
 
-**[Veja o portal no ar](https://fastapply-three.vercel.app)**
+**[Veja o portal no ar](https://fastapply-three.vercel.app)**: o login é pelo Discord, só para membros do servidor da Acelera Dev.
 
 | Tela | O que mostra |
 |---|---|
@@ -56,7 +56,7 @@ npm install
 npm run dev
 ```
 
-Abra o endereço que aparecer no terminal (normalmente http://localhost:5173).
+Abra o endereço que aparecer no terminal (normalmente http://localhost:5173). O portal pede login, então a [API](#api) precisa estar rodando em http://localhost:8080.
 
 | Comando | Faz |
 |---|---|
@@ -69,6 +69,8 @@ As verificações de código estão em [Como contribuir](#verificações).
 ### API
 
 Precisa do Go e do Docker. Os comandos e a configuração estão em [`backend/README.md`](backend/README.md).
+
+No ar, a Vercel repassa `/v1` para a API, como diz o [`frontend/vercel.json`](frontend/vercel.json). Quem hospeda a própria cópia troca o endereço lá.
 
 ### Robô
 
