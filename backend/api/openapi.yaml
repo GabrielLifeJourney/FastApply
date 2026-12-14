@@ -7,6 +7,7 @@ servers:
 tags:
   - name: Login
   - name: Conta
+  - name: Candidaturas
   - name: Serviço
 paths:
   /healthz:
@@ -189,7 +190,122 @@ paths:
           $ref: '#/components/responses/SemSessao'
         '500':
           $ref: '#/components/responses/ErroInterno'
+  /v1/applications:
+    get:
+      tags: [Candidaturas]
+      operationId: listarCandidaturas
+      summary: Lista as candidaturas da pessoa
+      description: Da enviada mais nova para a mais antiga.
+      security:
+        - sessao: []
+      responses:
+        '200':
+          description: Uma página da lista.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListaCandidaturas'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+    post:
+      tags: [Candidaturas]
+      operationId: criarCandidatura
+      summary: Salva uma candidatura
+      description: |
+        A candidatura começa na etapa `enviada`. Os espaços nas pontas de `empresa` e `cargo` são tirados, e os campos
+        que a API gera são ignorados.
+
+        Gere uma `Idempotency-Key` por envio e repita a mesma ao tentar de novo: a API devolve a candidatura que já
+        existe, sem criar outra.
+      security:
+        - sessao: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Código único do envio, como um UUID. Vale para sempre, dentro da conta.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            pattern: '^[!-~]+$'
+            example: 6f1c2d8e-3b7a-4c55-9a0e-2f4d1b6c8e90
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NovaCandidatura'
+      responses:
+        '201':
+          description: Candidatura salva.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidatura'
+        '200':
+          description: Este envio já tinha chegado. Devolve a candidatura como está agora.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidatura'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '409':
+          description: A `Idempotency-Key` já foi usada com outros dados.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                type: about:blank
+                title: Conflict
+                status: 409
+                detail: Este código de envio já foi usado em outra candidatura.
+                codigo: conflito
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/applications/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Candidatura'
+    get:
+      tags: [Candidaturas]
+      operationId: verCandidatura
+      summary: Mostra uma candidatura
+      security:
+        - sessao: []
+      responses:
+        '200':
+          description: A candidatura.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidatura'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '404':
+          $ref: '#/components/responses/CandidaturaNaoEncontrada'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
 components:
+  parameters:
+    Candidatura:
+      name: id
+      in: path
+      required: true
+      description: O `id` da candidatura.
+      schema:
+        type: string
   securitySchemes:
     sessao:
       type: apiKey
@@ -264,8 +380,198 @@ components:
           description: Texto para mostrar à pessoa.
         codigo:
           type: string
-          enum: [sem_sessao, nao_encontrado, origem_recusada, muitas_tentativas, erro_interno]
+          enum:
+            - sem_sessao
+            - nao_encontrado
+            - origem_recusada
+            - muitas_tentativas
+            - erro_interno
+            - dados_invalidos
+            - validacao_falhou
+            - conflito
+            - pedido_grande
+        campos:
+          type: array
+          description: Os campos errados, quando o erro é de algum campo.
+          items:
+            type: object
+            additionalProperties: false
+            required: [campo, mensagem]
+            properties:
+              campo:
+                type: string
+                example: empresa
+              mensagem:
+                type: string
+                description: Texto para mostrar à pessoa.
+    Etapa:
+      type: string
+      enum: [enviada, triagem, tecnica, final, oferta, recusada]
+    Plataforma:
+      type: string
+      enum: [LinkedIn, Gupy, Ashby, Greenhouse, Lever]
+    Momento:
+      type: integer
+      format: int64
+      description: Milissegundos desde 1970 (Unix).
+      example: 1797000000000
+    NovaCandidatura:
+      type: object
+      required: [empresa, cargo, plataforma]
+      properties:
+        empresa:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Empresa Exemplo
+        cargo:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Desenvolvedor Backend
+        plataforma:
+          $ref: '#/components/schemas/Plataforma'
+    Candidatura:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - empresa
+        - cargo
+        - plataforma
+        - etapa
+        - aderencia
+        - salario
+        - palavras
+        - historico
+        - enviadaEm
+        - atualizadaEm
+        - peloRobo
+        - arquivada
+        - notas
+      properties:
+        id:
+          type: string
+          format: uuid
+        empresa:
+          type: string
+          example: Empresa Exemplo
+        cargo:
+          type: string
+          example: Desenvolvedor Backend
+        plataforma:
+          $ref: '#/components/schemas/Plataforma'
+        etapa:
+          $ref: '#/components/schemas/Etapa'
+        aderencia:
+          type: [integer, 'null']
+          description: De 0 a 10, quanto a vaga combina com a pessoa. Nulo enquanto ninguém avaliou.
+        salario:
+          type: [string, 'null']
+        palavras:
+          type: array
+          items:
+            type: string
+        historico:
+          type: array
+          description: As etapas por que passou, da primeira à atual.
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [etapa, em]
+            properties:
+              etapa:
+                $ref: '#/components/schemas/Etapa'
+              em:
+                $ref: '#/components/schemas/Momento'
+        enviadaEm:
+          $ref: '#/components/schemas/Momento'
+        atualizadaEm:
+          $ref: '#/components/schemas/Momento'
+        peloRobo:
+          type: boolean
+        arquivada:
+          type: boolean
+        notas:
+          type: string
+    ListaCandidaturas:
+      type: object
+      additionalProperties: false
+      required: [dados, pagina, limite, quantidade, total, totalPaginas]
+      properties:
+        dados:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Candidatura'
+        pagina:
+          type: integer
+        limite:
+          type: integer
+        quantidade:
+          type: integer
+          description: Quantas vieram nesta página.
+        total:
+          type: integer
+          description: Quantas existem em todas as páginas.
+        totalPaginas:
+          type: integer
   responses:
+    DadosInvalidos:
+      description: O pedido não dá para ler, ou um parâmetro tem valor que não existe.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            detail: Não deu para entender o pedido.
+            codigo: dados_invalidos
+            campos:
+              - campo: Idempotency-Key
+                mensagem: Envie um código único por envio, de 1 a 200 caracteres, sem espaço nem acento.
+    ValidacaoFalhou:
+      description: Um ou mais campos estão errados. Nada foi salvo.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Unprocessable Entity
+            status: 422
+            detail: Confira os campos e tente de novo.
+            codigo: validacao_falhou
+            campos:
+              - campo: empresa
+                mensagem: Escreva um texto de 1 a 200 caracteres, em uma linha.
+    PedidoGrande:
+      description: O corpo do pedido passa de 128 KiB.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Request Entity Too Large
+            status: 413
+            detail: O pedido passa de 128 KiB.
+            codigo: pedido_grande
+    CandidaturaNaoEncontrada:
+      description: Não existe, ou é de outra conta.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            detail: Esta candidatura não existe.
+            codigo: nao_encontrado
     SemSessao:
       description: Sem sessão, ou com sessão vencida ou encerrada.
       content:

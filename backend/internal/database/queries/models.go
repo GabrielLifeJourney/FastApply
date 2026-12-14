@@ -17,6 +17,27 @@ type Account struct {
 	CreatedAt   time.Time
 }
 
+type Application struct {
+	ID             string
+	AccountID      string
+	IdempotencyKey string
+	Company        string
+	Role           string
+	Platform       string
+	Notes          string
+	Archived       bool
+	SearchText     string
+	SentAt         time.Time
+	UpdatedAt      time.Time
+}
+
+type ApplicationStage struct {
+	ApplicationID string
+	Position      int32
+	Stage         string
+	EnteredAt     time.Time
+}
+
 type Session struct {
 	ID        string
 	AccountID string
