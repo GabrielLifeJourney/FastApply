@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Busca diária de vagas remotas direto nos ATS (Ashby, Greenhouse, Lever, Workable, SmartRecruiters, Recruitee e
 // Teamtailor), pelas APIs públicas de cada empresa, sem login e sem busca no Google, mais as fontes plugáveis de
-// fontes/*.mjs (LinkedIn, Gupy...). Skill: 02-Habilidades/buscar-vagas.md.
+// fontes/*.mjs (LinkedIn, Gupy...). Procedimento: AGENTS.md.
 //
-// Uso (no container da ponte; dados em /dados/vagas, ou VAGAS_DIR):
+// Uso (dados em VAGAS_DIR, padrão /dados/vagas):
 //   node vagas.mjs empresas [--ats workable,recruitee]  atualiza empresas.json (Who is hiring do HN, YC, agregadores de
 //                                      vagas remotas e extras.json); com --ats, só palpites desses ATS (os outros ficam como estão)
 //   node vagas.mjs buscar [--dias 3] [--limite 200] [--sem-fontes]  imprime as vagas novas que passam no filtro (JSON),
@@ -22,7 +22,7 @@ import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { caminhoDescricao, empresaBloqueada, normalizarEmpresa } from './fontes/comum.mjs'
+import { caminhoDescricao, cargoConfigurado, empresaBloqueada, lerBloqueadas, lerCargos, normalizarEmpresa } from './fontes/comum.mjs'
 
 export const DIR = process.env.VAGAS_DIR || '/dados/vagas'
 const HN_MESES = 12
@@ -30,13 +30,15 @@ const CONCORRENCIA = 8
 const TEMPO_MS = 20000
 const DESCRICAO_MAX = 6000
 const TRECHO_MAX = 700
+export const USER_AGENT = 'FastApply/0.1'
 
 export function ehRemoto(local, flags = {}) {
   if (flags.isRemote === true || /remote/i.test(flags.workplaceType ?? '')) return true
   return /remote|anywhere|worldwide|distributed/i.test(local ?? '')
 }
 
-// Cargo: software, backend e AI/ML engineer (e variações próximas); fora gestão, níveis muito acima e áreas sem relação.
+// Cargos padrão, quando a pessoa não tem cargos.json: software, backend e AI/ML engineer (e variações próximas); fora
+// gestão, níveis muito acima e áreas sem relação.
 const CARGO =
   /\b(software|back[\s-]?end|front[\s-]?end|full[\s-]?stack|react(?: native)?|typescript|node(?:\.js)?|javascript|mobile|platform|product|ai|a\.i\.|ml|machine learning|llm|genai|generative ai|applied ai|python|agent(?:s|ic)?)\b.*\b(engineer|developer|engineering)\b|\b(engineer|developer)\b.*\b(ai|ml|llm|back[\s-]?end|python|agents?)\b/i
 // Também os técnicos próximos (pedido de 2026-10-25): Forward Deployed, Data, DevOps/SRE/Plataforma/Cloud, Integration e
@@ -75,7 +77,9 @@ export function regiao(local) {
   return partes.map(regiaoDe).sort((a, b) => ORDEM[a] - ORDEM[b])[0]
 }
 
-export function cargoServe(titulo) {
+// Com cargos.json (lerCargos), valem só os cargos e os termos "fora" da pessoa; sem ele, o padrão acima.
+export function cargoServe(titulo, cargos = null) {
+  if (cargos) return cargoConfigurado(titulo, cargos)
   return (CARGO.test(titulo) || CARGO_TECNICO.test(titulo) || CARGO_PT.test(titulo)) && !CARGO_FORA.test(titulo)
 }
 
@@ -392,15 +396,16 @@ function chaveEmpresa(vaga) {
 }
 
 // Filtro do dia: cargo, remoto, região possível do Brasil, publicada nos últimos `dias`, nunca vista, sem
-// intermediário nem empresa bloqueada (pelo nome e pelo slug; Greenlegis sempre), a mesma vaga em várias cidades ou
-// países vale uma (título base + empresa, em qualquer fonte), e no máximo `porEmpresa` por empresa.
-export function filtrar(vagas, { vistas = {}, dias = 3, agora = Date.now(), porEmpresa = POR_EMPRESA, bloqueadas = [] } = {}) {
+// intermediário nem empresa bloqueada (pelo nome e pelo slug, de bloqueadas.json), a mesma vaga em várias cidades ou
+// países vale uma (título base + empresa, em qualquer fonte), e no máximo `porEmpresa` por empresa. `cargos`: os de
+// cargos.json (null usa o padrão).
+export function filtrar(vagas, { vistas = {}, dias = 3, agora = Date.now(), porEmpresa = POR_EMPRESA, bloqueadas = [], cargos = null } = {}) {
   const limite = agora - dias * 24 * 60 * 60 * 1000
   const unicas = new Map()
   for (const vaga of vagas) {
     if (!vaga.titulo || !vaga.url || vistas[vaga.id] || vistas[vaga.url]) continue
     if (intermediario(vaga) || empresaBloqueada(vaga.empresa, bloqueadas) || empresaBloqueada(vaga.slug, bloqueadas)) continue
-    if (!cargoServe(vaga.titulo) || !vaga.remoto) continue
+    if (!cargoServe(vaga.titulo, cargos) || !vaga.remoto) continue
     const quando = Date.parse(vaga.publicada ?? '')
     if (!Number.isFinite(quando) || quando < limite) continue
     const onde = regiao(vaga.local)
@@ -474,7 +479,7 @@ export function temVagas(dados) {
 async function pedir(url, tentativas, ler) {
   for (let i = 0; i < tentativas; i++) {
     try {
-      const resposta = await fetch(url, { signal: AbortSignal.timeout(TEMPO_MS), headers: { 'user-agent': 'second-brain-vagas/1.0 (uso pessoal)' } })
+      const resposta = await fetch(url, { signal: AbortSignal.timeout(TEMPO_MS), headers: { 'user-agent': USER_AGENT } })
       if (resposta.status === 404) return null
       if (resposta.ok) return await ler(resposta)
       // Limite de requisições (Workable, SmartRecruiters): espera e tenta de novo.
@@ -527,7 +532,8 @@ function hoje() {
 export const META_DIA = 20
 export const TETO_DIA = 30
 
-// Buscas da descoberta: cargo × região × ATS, em rodízio pelo dia do ano para variar os resultados.
+// Buscas da descoberta: cargo × região × ATS, em rodízio pelo dia do ano para variar os resultados. Os cargos são os
+// de cargos.json; sem ele, estes.
 const CARGOS_BUSCA = [
   'AI engineer',
   'LLM engineer',
@@ -550,9 +556,10 @@ const ATS_BUSCA = [
   'teamtailor.com',
 ]
 
-export function buscasDoDia(dia, quantas) {
+export function buscasDoDia(dia, quantas, cargos = null) {
   const todas = []
-  for (const cargo of CARGOS_BUSCA) for (const regiao of REGIOES_BUSCA) for (const ats of ATS_BUSCA) todas.push(`${regiao} ${cargo} job opening on ${ats}`)
+  for (const cargo of cargos?.cargos ?? CARGOS_BUSCA)
+    for (const regiao of REGIOES_BUSCA) for (const ats of ATS_BUSCA) todas.push(`${regiao} ${cargo} job opening on ${ats}`)
   const inicio = (dia * quantas) % todas.length
   return Array.from({ length: quantas }, (_, i) => todas[(inicio + i) % todas.length])
 }
@@ -574,7 +581,7 @@ async function buscaExa(consulta) {
 // Empresas novas pela busca na web (a ideia do reel: "site:" nos ATS), validadas na API antes de entrar.
 async function descobrir(quantas) {
   const dia = Math.floor(Date.now() / 864e5)
-  const consultas = buscasDoDia(dia, quantas)
+  const consultas = buscasDoDia(dia, quantas, lerCargos(DIR))
   const textos = await emLotes(consultas, buscaExa, 3)
   const atual = ler('empresas.json', { empresas: [] })
   const conhecidas = new Set((atual.empresas ?? []).map((empresa) => `${empresa.ats}:${empresa.slug}`))
@@ -772,6 +779,8 @@ function guardarDescricoes(vagas) {
 }
 
 async function buscar(dias, { limite = 200, comFontes = true } = {}) {
+  const bloqueadas = lerBloqueadas(DIR)
+  const cargos = lerCargos(DIR)
   const { empresas = [] } = ler('empresas.json', {})
   if (!empresas.length) throw new Error('empresas.json vazio: rode "node vagas.mjs empresas" antes')
   const [respostas, plugaveis] = await Promise.all([
@@ -786,7 +795,7 @@ async function buscar(dias, { limite = 200, comFontes = true } = {}) {
     comFontes ? carregarFontes().then((fontes) => buscarNasFontes(fontes, { dias, limite })) : { vagas: [], relatorio: {} },
   ])
   const todas = [...respostas.flat(), ...plugaveis.vagas]
-  const filtradas = filtrar(todas, { vistas: ler('vistas.json', {}), dias, bloqueadas: ler('bloqueadas.json', []) })
+  const filtradas = filtrar(todas, { vistas: ler('vistas.json', {}), dias, bloqueadas, cargos })
   // Descrição que a lista não traz (SmartRecruiters): busca o detalhe só das que passaram no filtro.
   await emLotes(
     filtradas.filter((vaga) => !vaga.descricao && FONTES[vaga.ats]?.detalhar),

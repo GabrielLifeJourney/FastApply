@@ -236,21 +236,21 @@ test('valida as respostas antes de abrir o navegador', () => {
     ['visto', 'stack', 'cv'],
   )
   assert.deepEqual(ruim.desconhecidas, ['extra'])
-  const bom = validarRespostas(campos, { nome: 'Lucas', visto: 'No', stack: ['Python'], cv: fileURLToPath(import.meta.url) })
+  const bom = validarRespostas(campos, { nome: 'Maria', visto: 'No', stack: ['Python'], cv: fileURLToPath(import.meta.url) })
   assert.equal(bom.ok, true)
 })
 
 test('sugere as respostas padrão pelo rótulo e deixa as abertas sem resposta', () => {
   const perfil = {
-    nome: 'Lucas Marujo Amadeu',
-    primeiro_nome: 'Lucas',
-    sobrenome: 'Marujo Amadeu',
+    nome: 'Maria Silva Souza',
+    primeiro_nome: 'Maria',
+    sobrenome: 'Silva Souza',
     email: 'l@x.com',
     telefone: '+55 11 9',
     linkedin: 'https://li/x',
     github: 'https://gh/x',
-    portfolio: 'https://marujo.dev/',
-    cidade: 'Jundiaí, São Paulo, Brazil',
+    portfolio: 'https://exemplo.dev/',
+    cidade: 'Campinas, São Paulo, Brazil',
     pais: 'Brazil',
     curriculo_en: '/cv.pdf',
   }
@@ -264,7 +264,7 @@ test('sugere as respostas padrão pelo rótulo e deixa as abertas sem resposta',
     { chave: 'li', rotulo: 'LinkedIn Profile', tipo: 'url' },
   ]
   assert.deepEqual(sugerirRespostas(campos, perfil), {
-    first_name: 'Lucas',
+    first_name: 'Maria',
     email: 'l@x.com',
     resume: '/cv.pdf',
     q1: 'No',
@@ -349,7 +349,7 @@ test('curriculoDaVaga: usa o camaleão quando o PDF da vaga existe', async () =>
   const id = 'ashby:acme:123e4567-e89b-12d3-a456-426614174000'
   assert.match(
     curriculoDaVaga(id, () => true),
-    /ashby-acme-123e4567-e89b-12d3-a456-426614174000[\\/]Lucas_Marujo_Resume\.pdf$/,
+    /ashby-acme-123e4567-e89b-12d3-a456-426614174000[\\/]Resume\.pdf$/,
   )
   assert.equal(
     curriculoDaVaga(id, () => false),
@@ -393,13 +393,26 @@ test('fonteDa acha a fonte plugável pela vaga; ATS do candidatar e sem envio fi
   assert.equal(cand.atsSemEnvio('ashby:acme:x'), null)
 })
 
-test('bloqueioDaVaga: Greenlegis em qualquer grafia (nome, slug ou id) e slugs de bloqueadas.json', () => {
-  assert.equal(cand.bloqueioDaVaga({ id: 'linkedin:empresa:1', empresa: 'Green Légis Tecnologia' }), 'Green Légis Tecnologia')
-  assert.equal(cand.bloqueioDaVaga({ id: 'gupy:green-legis:1' }), 'green-legis')
-  assert.equal(cand.bloqueioDaVaga({ id: 'ashby:anyone-ai:1', empresa: 'Anyone AI' }, ['anyone-ai']), 'Anyone AI')
-  assert.equal(cand.bloqueioDaVaga({ id: 'ashby:acme:1', empresa: 'Legis Green' }), null)
-  assert.equal(cand.paginaDaGreenlegis('Senior Engineer at GreenLegis'), true)
-  assert.equal(cand.paginaDaGreenlegis('We work on green legislation tracking'), false)
+test('bloqueioDaVaga: empresa de bloqueadas.json em qualquer grafia (nome, slug ou id)', () => {
+  const bloqueadas = ['atualtech', 'spam-co']
+  assert.equal(cand.bloqueioDaVaga({ id: 'linkedin:empresa:1', empresa: 'Atual Téch Tecnologia' }, bloqueadas), 'Atual Téch Tecnologia')
+  assert.equal(cand.bloqueioDaVaga({ id: 'gupy:atual-tech:1' }, bloqueadas), 'atual-tech')
+  assert.equal(cand.bloqueioDaVaga({ id: 'ashby:spam-co:1', empresa: 'Spam Co' }, bloqueadas), 'Spam Co')
+  assert.equal(cand.bloqueioDaVaga({ id: 'ashby:acme:1', empresa: 'Tech Atual' }, bloqueadas), null)
+})
+
+test('bloqueioDaVaga: sem bloqueadas.json nenhuma empresa fica bloqueada (nada fixo no código)', () => {
+  for (const empresa of ['Acme Corp', 'Atual Tech', 'Acme']) assert.equal(cand.bloqueioDaVaga({ id: 'ashby:x:1', empresa }), null)
+  assert.equal(cand.paginaBloqueada('Senior Engineer at Acme Corp', []), null)
+})
+
+test('paginaBloqueada: acha a empresa bloqueada no texto da página antes do clique final', () => {
+  const bloqueadas = ['atualtech']
+  assert.equal(cand.paginaBloqueada('Senior Engineer at Atual Tech', bloqueadas), 'atualtech')
+  assert.equal(cand.paginaBloqueada('https://jobs.lever.co/atual-tech/123 Backend', bloqueadas), 'atualtech')
+  assert.equal(cand.paginaBloqueada('Vaga na ATUAL TÉCH LTDA', bloqueadas), 'atualtech')
+  assert.equal(cand.paginaBloqueada('We build atual technology for banks', bloqueadas), null)
+  assert.equal(cand.paginaBloqueada('Senior Engineer at Acme', bloqueadas), null)
 })
 
 test('enviarPorFonte delega com o currículo camaleão e as respostas, e registra o resultado', async () => {
@@ -410,11 +423,11 @@ test('enviarPorFonte delega com o currículo camaleão e as respostas, e registr
     respostas: { q: 'a' },
     perfil: { curriculo_en: '/cv/en.pdf' },
     registrar: (id, d) => registros.push([id, d]),
-    camaleao: () => '/pdf/linkedin-acme-42/Lucas_Marujo_Resume.pdf',
+    camaleao: () => '/pdf/linkedin-acme-42/Resume.pdf',
   })
   assert.equal(r.resultado, 'enviada')
   assert.equal(r.fonte, 'linkedin')
-  assert.equal(fonte.chamadas[0].opcoes.curriculoPdf, '/pdf/linkedin-acme-42/Lucas_Marujo_Resume.pdf')
+  assert.equal(fonte.chamadas[0].opcoes.curriculoPdf, '/pdf/linkedin-acme-42/Resume.pdf')
   assert.deepEqual(fonte.chamadas[0].opcoes.respostas, { q: 'a' })
   assert.equal(r.detalhes.curriculo, 'camaleao')
   assert.deepEqual(
@@ -447,12 +460,12 @@ test('enviarPorFonte sem camaleão usa o original no idioma da vaga', async () =
   assert.equal(fonte.chamadas[1].opcoes.curriculoPdf, '/cv/en.pdf')
 })
 
-test('enviarPorFonte recusa a Greenlegis e as bloqueadas sem chamar a fonte', async () => {
-  for (const vaga of [{ id: 'linkedin:empresa:1', empresa: 'GREENLÉGIS' }, { id: 'gupy:greenlegis:2' }, { id: 'linkedin:anyone-ai:3', empresa: 'Anyone AI' }]) {
+test('enviarPorFonte recusa as bloqueadas sem chamar a fonte', async () => {
+  for (const vaga of [{ id: 'linkedin:empresa:1', empresa: 'ATUAL TÉCH' }, { id: 'gupy:atualtech:2' }, { id: 'linkedin:spam-co:3', empresa: 'Spam Co' }]) {
     const fonte = fonteFalsa(vaga.id.split(':')[0])
     const registros = []
     const r = await cand.enviarPorFonte(fonte, vaga, {
-      bloqueadas: ['anyone-ai'],
+      bloqueadas: ['atual-tech', 'spam-co'],
       registrar: (...a) => registros.push(a),
       camaleao: semCamaleao,
       descricao: () => null,

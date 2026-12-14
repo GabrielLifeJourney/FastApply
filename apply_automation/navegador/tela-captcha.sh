@@ -2,7 +2,8 @@
 # Tela do captcha: Chrome visível na VPS (Xvfb + noVNC) que o usuário abre pelo celular para clicar no
 # captcha de uma candidatura já preenchida. Roda no HOST da VPS (da ponte: ssh vps sh <este arquivo> ...).
 # O agent-browser roda DENTRO do container (docker exec, ver nav-tela) e desenha no DISPLAY :1;
-# o noVNC sai pelo Caddy em https://tela.marujo.dev/<token>/ (token secreto, sem porta aberta no host).
+# o noVNC sai pelo Caddy em https://<dominio>/<token>/ (token secreto, sem porta aberta no host).
+# Domínio: TELA_DOMINIO ou o arquivo $pasta/dominio no host (o ssh não leva variáveis).
 # Uso: tela-captcha.sh subir | link | parar | estado
 set -eu
 
@@ -10,6 +11,12 @@ nome=captcha-tela
 dados=/opt/second-brain/dados
 pasta=$dados/conectores/tela
 caddy=/opt/proxy/Caddyfile
+
+dominio() {
+  d=${TELA_DOMINIO:-$(cat "$pasta/dominio" 2>/dev/null || true)}
+  [ -n "$d" ] || { echo "defina TELA_DOMINIO ou grave o domínio em $pasta/dominio" >&2; exit 1; }
+  echo "$d"
+}
 
 token() {
   if [ ! -s "$pasta/token" ]; then
@@ -21,19 +28,21 @@ token() {
 
 link() {
   t=$(token)
-  echo "https://tela.marujo.dev/$t/vnc.html?autoconnect=1&resize=scale&reconnect=1&path=$t/websockify"
+  d=$(dominio)
+  echo "https://$d/$t/vnc.html?autoconnect=1&resize=scale&reconnect=1&path=$t/websockify"
 }
 
 rota() {
   t=$(token)
-  grep -q "tela.marujo.dev" "$caddy" && return 0
+  d=$(dominio)
+  grep -q "^$d {" "$caddy" && return 0
   cp "$caddy" "$caddy.antes-tela-captcha"
   cat >> "$caddy" <<EOF
 
 # ---------------------------------------------------------------
-# TELA DO CAPTCHA — Second Brain (04-Bracos/scripts/navegador/tela-captcha.sh)
+# TELA DO CAPTCHA — FastApply (navegador/tela-captcha.sh)
 #   noVNC do container captcha-tela, só com o token secreto no caminho
-tela.marujo.dev {
+$d {
 	header Strict-Transport-Security "max-age=31536000"
 	header X-Robots-Tag "noindex, nofollow"
 	handle_path /$t/* {

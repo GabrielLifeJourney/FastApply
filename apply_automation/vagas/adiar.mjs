@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Vaga que parou em captcha: guarda no .md do dia para o usuário se candidatar depois, no próprio aparelho.
-// Skill: 02-Habilidades/buscar-vagas.md ("Captcha: deixar para o fim do dia").
+// Vaga que parou em captcha: guarda no .md do dia para a pessoa se candidatar depois, no próprio aparelho.
+// Procedimento: AGENTS.md ("Captcha").
 //
-// Uso (no container da ponte; dados em /dados/vagas, ou VAGAS_DIR):
+// Uso (dados em VAGAS_DIR, padrão /dados/vagas):
 //   node adiar.mjs <id> [--rotulos form.json] < respostas.json   acrescenta a vaga em captcha/AAAA-MM-DD.md (não
 //        repete a mesma vaga); form.json = saída do candidatar.mjs formulario, para mostrar a pergunta em vez da chave
 //   node adiar.mjs caminho                 imprime o caminho do .md de hoje
