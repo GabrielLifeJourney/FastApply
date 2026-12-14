@@ -433,6 +433,94 @@ paths:
                 codigo: conflito
         '500':
           $ref: '#/components/responses/ErroInterno'
+  /v1/applications/{id}/notes:
+    parameters:
+      - $ref: '#/components/parameters/Candidatura'
+    patch:
+      tags: [Candidaturas]
+      operationId: salvarNotas
+      summary: Troca as notas
+      description: O texto novo fica no lugar do antigo. Vazio limpa as notas.
+      security:
+        - sessao: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [notas, atualizadaEm]
+              properties:
+                notas:
+                  type: string
+                  maxLength: 10000
+                  example: Falar com a recrutadora na segunda.
+                atualizadaEm:
+                  $ref: '#/components/schemas/VersaoVista'
+      responses:
+        '200':
+          description: A candidatura como ficou.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidatura'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/CandidaturaNaoEncontrada'
+        '409':
+          $ref: '#/components/responses/CandidaturaMudou'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/applications/{id}/archive:
+    parameters:
+      - $ref: '#/components/parameters/Candidatura'
+    patch:
+      tags: [Candidaturas]
+      operationId: arquivarCandidatura
+      summary: Arquiva ou volta à lista
+      description: A etapa, as notas e o `historico` ficam iguais. Pedir o valor atual não muda nada.
+      security:
+        - sessao: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [arquivada]
+              properties:
+                arquivada:
+                  type: boolean
+      responses:
+        '200':
+          description: A candidatura como ficou.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidatura'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/CandidaturaNaoEncontrada'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
 components:
   parameters:
     Candidatura:

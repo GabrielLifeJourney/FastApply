@@ -14,6 +14,8 @@ func changesTo(id string, current application) []changeRequest {
 	return []changeRequest{
 		{http.MethodPatch, path + "/" + id + "/stage", fmt.Sprintf(`{"etapa":"final","atualizadaEm":%d}`, current.UpdatedAt)},
 		{http.MethodDelete, fmt.Sprintf("%s/%s/stages/%d", path, id, last), ""},
+		{http.MethodPatch, path + "/" + id + "/notes", fmt.Sprintf(`{"notas":"Outra","atualizadaEm":%d}`, current.UpdatedAt)},
+		{http.MethodPatch, path + "/" + id + "/archive", `{"arquivada":true}`},
 	}
 }
 

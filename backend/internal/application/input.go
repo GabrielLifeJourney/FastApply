@@ -22,6 +22,7 @@ const (
 	// maxBody fits the longest notes with every character escaped.
 	maxBody    = 128 << 10
 	maxName    = 200
+	maxNotes   = 10_000
 	keyHeader  = "Idempotency-Key"
 	firstStage = "enviada"
 )

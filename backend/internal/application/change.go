@@ -2,10 +2,13 @@ package application
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -89,6 +92,48 @@ func (a *Applications) changeStage(w http.ResponseWriter, r *http.Request, accou
 			return false, nil
 		}
 		return true, q.AddStage(ctx, queries.AddStageParams{ApplicationID: row.ID, Position: int32(last + 1), Stage: target, EnteredAt: at})
+	})
+}
+
+func (a *Applications) writeNotes(w http.ResponseWriter, r *http.Request, accountID string) {
+	body, ok := readBody(w, r)
+	if !ok {
+		return
+	}
+	var wrong []problem.Field
+	notes, ok := read[string](body, "notas")
+	// PostgreSQL text cannot hold the zero character.
+	if !ok || utf8.RuneCountInString(notes) > maxNotes || strings.ContainsRune(notes, 0) {
+		wrong = append(wrong, problem.Field{Name: "notas", Message: fmt.Sprintf("Escreva um texto de até %d caracteres.", maxNotes)})
+	}
+	seen := readSeen(body, &wrong)
+	if len(wrong) > 0 {
+		refuseFields(w, wrong)
+		return
+	}
+	a.change(w, r, accountID, func(_ context.Context, _ *queries.Queries, row *queries.FindApplicationRow, _ time.Time) (bool, error) {
+		if row.UpdatedAt.UnixMilli() != seen {
+			return false, errStale
+		}
+		row.Notes = notes
+		return true, nil
+	})
+}
+
+func (a *Applications) archive(w http.ResponseWriter, r *http.Request, accountID string) {
+	body, ok := readBody(w, r)
+	if !ok {
+		return
+	}
+	archived, ok := read[bool](body, "arquivada")
+	if !ok {
+		refuseFields(w, []problem.Field{{Name: "arquivada", Message: "Use true para arquivar ou false para voltar à lista."}})
+		return
+	}
+	a.change(w, r, accountID, func(_ context.Context, _ *queries.Queries, row *queries.FindApplicationRow, _ time.Time) (bool, error) {
+		changed := row.Archived != archived
+		row.Archived = archived
+		return changed, nil
 	})
 }
 

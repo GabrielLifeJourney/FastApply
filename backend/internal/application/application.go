@@ -62,6 +62,8 @@ func (a *Applications) Routes() []servidor.Route {
 		{Pattern: "GET " + path + "/{id}", Handler: a.guard(a.show)},
 		{Pattern: "PATCH " + path + "/{id}/stage", Handler: a.guard(a.changeStage)},
 		{Pattern: "DELETE " + path + "/{id}/stages/{em}", Handler: a.guard(a.undoStage)},
+		{Pattern: "PATCH " + path + "/{id}/notes", Handler: a.guard(a.writeNotes)},
+		{Pattern: "PATCH " + path + "/{id}/archive", Handler: a.guard(a.archive)},
 	}
 }
 

@@ -212,14 +212,17 @@ func TestLogsHoldNothingThePersonWrote(t *testing.T) {
 	api := newAPI(t)
 	maria := api.login(t, "maria")
 	body := `{"empresa":"segredo-empresa","cargo":"segredo-cargo","plataforma":"Gupy"}`
-	maria.post(body, "segredo-chave")
+	created := want[application](t, maria.post(body, "segredo-chave"), http.StatusCreated)
+	want[application](t, maria.writeNotes(created, "segredo-notas"), http.StatusOK)
+	maria.writeNotes(created, "segredo-notas")
 	maria.post(`{"empresa":"segredo-outra","cargo":"segredo-cargo","plataforma":"Gupy"}`, "segredo-chave")
 	maria.post(`{"empresa":"segredo-empresa","plataforma":"segredo-plataforma"}`, "segredo-chave")
 	maria.do(http.MethodGet, path+"?busca=segredo-busca", "")
 
-	if _, err := api.pool.Exec(t.Context(), "ALTER TABLE application ADD CHECK (company <> 'segredo-falha')"); err != nil {
+	if _, err := api.pool.Exec(t.Context(), "ALTER TABLE application ADD CHECK (company <> 'segredo-falha' AND notes <> 'segredo-falha')"); err != nil {
 		t.Fatal(err)
 	}
+	wantProblem(t, maria.writeNotes(maria.show(created.ID), "segredo-falha"), http.StatusInternalServerError, "erro_interno")
 	failed := maria.post(`{"empresa":"segredo-falha","cargo":"segredo-cargo","plataforma":"Gupy"}`, "segredo-chave-2")
 	wantProblem(t, failed, http.StatusInternalServerError, "erro_interno")
 
