@@ -245,7 +245,7 @@ Quem for usar a API abre `/docs`, lê cada rota e testa ali mesmo.
 | Swagger em produção | `/docs` fica aberto | escolhido pelo usuário: o código e o contrato já são públicos | y |
 | `.specs/` no git | vai junto no commit | o alinhamento do Discord ficou sem registro uma vez; escolhido pelo usuário, para o time ler o motivo | y |
 
-**Open questions:** none - all resolved or logged above. Fica uma conferência antes de fechar a #5 (Q12, `blocks go-live`): entrar no Discord de verdade com uma conta membro e uma de fora, e anotar o erro recebido e se `pending` aparece.
+**Open questions:** none - all resolved or logged above. Q12 conferida em 2026-12-14 com o Discord de verdade: a conta membro entrou; a conta de fora voltou com `erro_login=fora_da_comunidade`, sem criar conta, o que confirma que o Discord responde com o `code` 10004 ou 10007. O login não registra a resposta do Discord, então não se sabe se `pending` aparece; nos dois casos a regra da Q3 vale.
 
 ## Answers
 
