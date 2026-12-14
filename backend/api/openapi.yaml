@@ -9,6 +9,7 @@ info:
     O navegador passa a enviar o cookie da sessão sozinho.
 servers:
   - url: /
+    description: Este mesmo endereço
 tags:
   - name: Login
   - name: Conta
