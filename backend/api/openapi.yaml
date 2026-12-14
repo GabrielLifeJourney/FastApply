@@ -43,6 +43,8 @@ paths:
           headers:
             Location:
               $ref: '#/components/headers/Location'
+        '429':
+          $ref: '#/components/responses/MuitasTentativas'
   /v1/auth/discord/retorno:
     get:
       tags: [Login]
@@ -84,6 +86,8 @@ paths:
           headers:
             Location:
               $ref: '#/components/headers/Location'
+        '429':
+          $ref: '#/components/responses/MuitasTentativas'
   /v1/auth/sair:
     post:
       tags: [Login]
@@ -255,6 +259,24 @@ components:
             status: 401
             detail: Entre para continuar.
             codigo: sem_sessao
+    MuitasTentativas:
+      description: Dez logins recusados deste IP em 15 minutos. Bloqueia novas tentativas por 15 minutos.
+      headers:
+        Retry-After:
+          description: Segundos até poder tentar de novo.
+          required: true
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Too Many Requests
+            status: 429
+            detail: Muitas tentativas de login. Espere alguns minutos e tente de novo.
+            codigo: muitas_tentativas
     OrigemRecusada:
       description: O navegador fez o pedido a partir de outro site.
       content:

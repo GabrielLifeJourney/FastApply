@@ -53,6 +53,7 @@ A API lê variáveis de ambiente. O arquivo `.env` é só uma ajuda para desenvo
 | `API_URL_PUBLICA` | Sim | Endereço da API visto pelo navegador, sem caminho |
 | `PORTAL_URL` | Sim | Endereço do portal, para onde a pessoa volta depois do login |
 | `BANCO_URL` | Sim | Endereço do PostgreSQL 18 ou mais novo |
+| `API_PROXIES` | Em produção | Quantos servidores nossos repassam o pedido até a API e acrescentam o IP no `X-Forwarded-For`. Sem nenhum, `0` |
 | `DISCORD_FALSO` | Não | `true` liga o Discord de mentira. Só funciona em desenvolvimento e em `localhost` |
 | `DISCORD_CLIENT_ID` | Sem o Discord de mentira | Identificação do aplicativo no Discord |
 | `DISCORD_CLIENT_SECRET` | Sem o Discord de mentira | Segredo do aplicativo |
@@ -61,6 +62,15 @@ A API lê variáveis de ambiente. O arquivo `.env` é só uma ajuda para desenvo
 Se algo faltar ou estiver errado, a API não sobe e diz qual variável arrumar.
 
 `API_URL_PUBLICA` e `PORTAL_URL` precisam ter o mesmo nome de host. Em produção, precisam ser o mesmo endereço `https`: a hospedagem do portal repassa `/v1` para a API, e o endereço cadastrado no Discord é o do portal.
+
+### Bloqueio por tentativas
+
+Dez logins recusados do mesmo IP em 15 minutos bloqueiam novas tentativas dele por 15 minutos. Contam código recusado pelo Discord e pessoa fora da comunidade. Quem já está logado continua usando. A contagem fica na memória: reiniciar a API zera.
+
+**Antes de publicar**, confira duas coisas:
+
+- **`API_PROXIES` certa.** Com um número menor que o real, todo mundo divide o mesmo limite, e uma pessoa bloqueia as outras.
+- **Sem acesso direto à API por fora do portal.** Por ele, dá para inventar o `X-Forwarded-For` e escapar do bloqueio.
 
 ## Pastas
 

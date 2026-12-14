@@ -33,6 +33,7 @@ func productionWith(changes map[string]string) map[string]string {
 		VarPublicURL:           "https://fastapply.test",
 		VarPortalURL:           "https://fastapply.test",
 		VarDatabaseURL:         "postgres://banco/fastapply",
+		VarProxies:             "2",
 		VarDiscordClientID:     "id",
 		VarDiscordClientSecret: "segredo",
 		VarDiscordServerID:     "42",
@@ -60,8 +61,8 @@ func TestCarregarUsaInfoQuandoNaoHaNivel(t *testing.T) {
 	if cfg.NivelLog != slog.LevelInfo {
 		t.Fatalf("nível = %v, esperado info", cfg.NivelLog)
 	}
-	if cfg.Discord != (Discord{ClientID: "id", ClientSecret: "segredo", ServerID: "42"}) {
-		t.Fatalf("Discord inesperado: %+v", cfg.Discord)
+	if cfg.Discord != (Discord{ClientID: "id", ClientSecret: "segredo", ServerID: "42"}) || cfg.Proxies != 2 {
+		t.Fatalf("configuração inesperada: %+v", cfg)
 	}
 }
 
@@ -77,7 +78,7 @@ func TestCarregarDizOQueEstaErradoSemMostrarValores(t *testing.T) {
 			}
 			for _, variavel := range []string{
 				VarEndereco, VarNivelLog, VarPublicURL, VarPortalURL, VarDatabaseURL,
-				VarDiscordClientID, VarDiscordClientSecret, VarDiscordServerID,
+				VarDiscordClientID, VarDiscordClientSecret, VarDiscordServerID, VarProxies,
 			} {
 				if !strings.Contains(err.Error(), variavel) {
 					t.Errorf("o erro não cita %s: %v", variavel, err)
@@ -101,7 +102,9 @@ func TestInvalidValuesAreRefusedWithoutBeingShown(t *testing.T) {
 		"public URL with a password": {developmentWith(map[string]string{VarPublicURL: "http://a:" + secret + "@localhost"}), VarPublicURL},
 		"portal URL with a path":     {developmentWith(map[string]string{VarPortalURL: "http://localhost/" + secret}), VarPortalURL},
 		"fake is not a boolean":      {developmentWith(map[string]string{VarDiscordFake: secret}), VarDiscordFake},
-		"hosts differ":               {developmentWith(map[string]string{VarPortalURL: "http://127.0.0.1:5173"}), VarPortalURL},
+		"proxies is not a number":    {productionWith(map[string]string{VarProxies: secret}), VarProxies},
+		"proxies is negative":        {productionWith(map[string]string{VarProxies: "-1"}), VarProxies},
+		"hosts differ":             {developmentWith(map[string]string{VarPortalURL: "http://127.0.0.1:5173"}), VarPortalURL},
 		"production without https": {productionWith(map[string]string{
 			VarPublicURL: "http://fastapply.test", VarPortalURL: "http://fastapply.test",
 		}), VarPublicURL},

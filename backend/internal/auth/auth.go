@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -22,41 +23,51 @@ type Provider interface {
 	Identify(ctx context.Context, code string) (discord.Person, error)
 }
 
+type Config struct {
+	// PublicURL is the API address as the browser sees it.
+	PublicURL *url.URL
+	// PortalURL is where people land after the login.
+	PortalURL *url.URL
+	// Proxies is how many proxies of ours add themselves to X-Forwarded-For.
+	Proxies int
+}
+
 type Auth struct {
 	provider Provider
 	pool     *pgxpool.Pool
 	queries  *queries.Queries
 	portal   *url.URL
+	proxies  int
 	cookies  cookieJar
+	attempts *attempts
 	sameSite func(http.Handler) http.Handler
 	log      *slog.Logger
 }
 
-// New receives the API address as the browser sees it, and where to send people after the login.
-func New(provider Provider, pool *pgxpool.Pool, publicURL, portal *url.URL, log *slog.Logger) *Auth {
+func New(cfg Config, provider Provider, pool *pgxpool.Pool, log *slog.Logger) *Auth {
 	return &Auth{
 		provider: provider,
 		pool:     pool,
 		queries:  queries.New(pool),
-		portal:   portal,
-		cookies:  cookieJar{secure: publicURL.Scheme == "https"},
-		sameSite: trustedOrigins(origin(publicURL), origin(portal)),
+		portal:   cfg.PortalURL,
+		proxies:  cfg.Proxies,
+		cookies:  cookieJar{secure: cfg.PublicURL.Scheme == "https"},
+		attempts: newAttempts(time.Now),
+		sameSite: trustedOrigins(cfg.PublicURL, cfg.PortalURL),
 		log:      log,
 	}
 }
 
 func (a *Auth) Routes() []servidor.Route {
 	return []servidor.Route{
-		{Pattern: "GET /v1/auth/discord", Handler: noStore(http.HandlerFunc(a.start))},
-		{Pattern: "GET " + CallbackPath, Handler: noStore(http.HandlerFunc(a.callback))},
+		{Pattern: "GET /v1/auth/discord", Handler: a.limitAttempts(a.start)},
+		{Pattern: "GET " + CallbackPath, Handler: a.limitAttempts(a.callback)},
 		{Pattern: "POST /v1/auth/sair", Handler: a.sameSite(a.requireSession(a.logout))},
 		{Pattern: "GET /v1/conta", Handler: a.requireSession(a.account)},
 		{Pattern: "GET /v1/sessoes", Handler: a.requireSession(a.listSessions)},
 		{Pattern: "DELETE /v1/sessoes/{id}", Handler: a.sameSite(a.requireSession(a.endSession))},
 	}
 }
-
-func origin(address *url.URL) string { return address.Scheme + "://" + address.Host }
 
 func noStore(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

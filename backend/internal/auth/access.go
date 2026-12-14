@@ -2,6 +2,7 @@ package auth
 
 import (
 	"net/http"
+	"net/url"
 	"regexp"
 	"time"
 
@@ -69,10 +70,10 @@ func (a *Auth) endSession(w http.ResponseWriter, r *http.Request) {
 }
 
 // trustedOrigins stops other websites from acting with the person's cookie.
-func trustedOrigins(origins ...string) func(http.Handler) http.Handler {
+func trustedOrigins(addresses ...*url.URL) func(http.Handler) http.Handler {
 	protection := http.NewCrossOriginProtection()
-	for _, origin := range origins {
-		if err := protection.AddTrustedOrigin(origin); err != nil {
+	for _, address := range addresses {
+		if err := protection.AddTrustedOrigin(address.Scheme + "://" + address.Host); err != nil {
 			panic(err) // the configuration only lets valid origins through
 		}
 	}

@@ -101,7 +101,9 @@ func newAPI(t *testing.T) *testAPI {
 		logs:     &safeBuffer{},
 	}
 	log := slog.New(slog.NewJSONHandler(api.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	routes := auth.New(api.provider, api.pool, parse(t, "http://localhost:8080"), parse(t, portal), log).Routes()
+	// One proxy, so that a test can pretend to come from any address.
+	cfg := auth.Config{PublicURL: parse(t, "http://localhost:8080"), PortalURL: parse(t, portal), Proxies: 1}
+	routes := auth.New(cfg, api.provider, api.pool, log).Routes()
 	server := httptest.NewServer(servidor.Novo(log, routes...).Handler)
 	t.Cleanup(server.Close)
 	api.url = server.URL

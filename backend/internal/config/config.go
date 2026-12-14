@@ -17,6 +17,7 @@ const (
 	VarPublicURL           = "API_URL_PUBLICA"
 	VarPortalURL           = "PORTAL_URL"
 	VarDatabaseURL         = "BANCO_URL"
+	VarProxies             = "API_PROXIES"
 	VarDiscordClientID     = "DISCORD_CLIENT_ID"
 	VarDiscordClientSecret = "DISCORD_CLIENT_SECRET"
 	VarDiscordServerID     = "DISCORD_SERVIDOR_ID"
@@ -36,7 +37,9 @@ type Config struct {
 	PublicURL   *url.URL
 	PortalURL   *url.URL
 	DatabaseURL string
-	Discord     Discord
+	// Proxies is how many proxies of ours stand between the internet and the API.
+	Proxies int
+	Discord Discord
 }
 
 type Discord struct {
@@ -97,6 +100,17 @@ func Carregar(buscar func(string) (string, bool)) (Config, error) {
 	}
 
 	cfg.DatabaseURL = obrigatoria(VarDatabaseURL)
+
+	// In production a wrong guess here would make everyone share one login limit, so it has no default.
+	if proxies, _ := buscar(VarProxies); proxies != "" {
+		count, err := strconv.Atoi(proxies)
+		if err != nil || count < 0 {
+			reject("a variável %s deve ser um número inteiro, a partir de 0", VarProxies)
+		}
+		cfg.Proxies = count
+	} else if environment == production {
+		obrigatoria(VarProxies)
+	}
 
 	if fake, _ := buscar(VarDiscordFake); fake != "" {
 		on, err := strconv.ParseBool(fake)

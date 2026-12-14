@@ -30,6 +30,11 @@ const (
 	reasonInternal           reason = "erro_interno"
 )
 
+// counts leaves forged requests out: any website can fire them from the person's browser, to get them blocked.
+func (r reason) counts() bool {
+	return r == reasonCodeRefused || r == reasonNotMember
+}
+
 func (a *Auth) start(w http.ResponseWriter, r *http.Request) {
 	state := rand.Text()
 	a.cookies.setState(w, state)
@@ -40,9 +45,13 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 	token, failure := a.login(w, r)
 	if failure != "" {
 		a.log.InfoContext(r.Context(), "login recusado", "motivo", failure)
+		if failure.counts() {
+			a.attempts.fail(a.origin(r))
+		}
 		http.Redirect(w, r, a.portalURL(failure), http.StatusFound)
 		return
 	}
+	a.attempts.succeed(a.origin(r))
 	a.cookies.set(w, sessionCookie, token, sessionLifetime)
 	http.Redirect(w, r, a.portalURL(""), http.StatusFound)
 }
