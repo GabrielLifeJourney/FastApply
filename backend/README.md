@@ -1,12 +1,12 @@
 # API do FastApply
 
-API em Go que vai guardar os dados e ligar o portal, o robô e o MCP.
+API em Go que guarda os dados e vai ligar o portal, o robô e o MCP.
 
-Hoje ela só tem a rota de saúde. O contrato das candidaturas, o login e o banco de dados vêm nos próximos cards.
+Hoje ela tem o login pelo Discord e as sessões. As candidaturas vêm no próximo card.
 
 ## Rodar
 
-Precisa do [Go](https://go.dev/dl/). A versão está no `go.mod`, e o próprio Go baixa a certa se a sua for outra.
+Precisa do [Go](https://go.dev/dl/) e do [Docker](https://www.docker.com/products/docker-desktop/), que sobe o banco. A versão do Go está no `go.mod`, e o próprio Go baixa a certa se a sua for outra.
 
 Só na primeira vez, crie a configuração:
 
@@ -15,13 +15,31 @@ cd backend
 cp .env.example .env
 ```
 
-Depois, suba a API:
+Depois, suba o banco e a API:
 
 ```sh
+docker compose up -d --wait
 go run ./cmd/api
 ```
 
-Confira em http://127.0.0.1:8080/healthz. A resposta é `{"status":"ok"}`. Para parar, aperte `Ctrl+C`: ela termina os pedidos em andamento antes de sair.
+As tabelas são criadas sozinhas. Para conferir, abra http://localhost:8080/healthz: a resposta é `{"status":"ok"}`. Para parar a API, aperte `Ctrl+C`: ela termina os pedidos em andamento antes de sair.
+
+> Use sempre `localhost`, e não `127.0.0.1`: o cookie do login só vale no endereço em que ele começou.
+
+### Entrar
+
+1. Abra http://localhost:8080/v1/auth/discord.
+2. Escolha uma pessoa na página do **Discord de mentira**. Ele vem ligado no `.env.example`, para ninguém precisar de credencial.
+3. Você volta para o endereço do portal. Se o portal não estiver no ar, o navegador mostra um erro, mas o login já valeu.
+4. Abra http://localhost:8080/v1/conta e veja a conta.
+
+### Entrar com o Discord de verdade
+
+1. Em https://discord.com/developers/applications, crie um aplicativo.
+2. Em **OAuth2 > Redirects**, adicione `http://localhost:8080/v1/auth/discord/retorno`.
+3. No `.env`, mude `DISCORD_FALSO` para `false` e preencha `DISCORD_CLIENT_ID` e `DISCORD_CLIENT_SECRET`.
+
+Só entra quem é membro do servidor em `DISCORD_SERVIDOR_ID`. Não precisa de bot. Quem hospeda a própria cópia usa o ID do próprio servidor.
 
 ## Configuração
 
@@ -29,22 +47,54 @@ A API lê variáveis de ambiente. O arquivo `.env` é só uma ajuda para desenvo
 
 | Variável | Obrigatória | Para que serve |
 |---|---|---|
-| `API_ENDERECO` | Sim | Endereço e porta, como `127.0.0.1:8080` |
+| `API_ENDERECO` | Sim | Endereço e porta em que a API escuta, como `127.0.0.1:8080` |
 | `API_NIVEL_LOG` | Não | `debug`, `info`, `warn` ou `error`. O padrão é `info` |
+| `API_AMBIENTE` | Não | `desenvolvimento` ou `producao`. O padrão é `producao` |
+| `API_URL_PUBLICA` | Sim | Endereço da API visto pelo navegador, sem caminho |
+| `PORTAL_URL` | Sim | Endereço do portal, para onde a pessoa volta depois do login |
+| `BANCO_URL` | Sim | Endereço do PostgreSQL 18 ou mais novo |
+| `DISCORD_FALSO` | Não | `true` liga o Discord de mentira. Só funciona em desenvolvimento e em `localhost` |
+| `DISCORD_CLIENT_ID` | Sem o Discord de mentira | Identificação do aplicativo no Discord |
+| `DISCORD_CLIENT_SECRET` | Sem o Discord de mentira | Segredo do aplicativo |
+| `DISCORD_SERVIDOR_ID` | Sem o Discord de mentira | Servidor de que a pessoa precisa ser membro |
 
-Se algo faltar, a API não sobe e diz qual variável arrumar.
+Se algo faltar ou estiver errado, a API não sobe e diz qual variável arrumar.
+
+`API_URL_PUBLICA` e `PORTAL_URL` precisam ter o mesmo nome de host. Em produção, precisam ser o mesmo endereço `https`: a hospedagem do portal repassa `/v1` para a API, e o endereço cadastrado no Discord é o do portal.
 
 ## Pastas
 
 | Pasta | O que vai nela |
 |---|---|
+| `api/` | O contrato OpenAPI e a conferência dele nos testes |
 | `cmd/api/` | O começo do programa: lê a configuração e liga as peças |
+| `internal/app/` | Monta as rotas a partir da configuração |
+| `internal/auth/` | Login, sessões e a proteção das rotas |
 | `internal/config/` | Leitura e conferência das variáveis de ambiente |
+| `internal/database/` | Conexão, migrações e consultas do PostgreSQL |
+| `internal/discord/` | Conversa com o Discord, e o Discord de mentira |
+| `internal/problem/` | Formato único de erro, o da RFC 9457 |
 | `internal/servidor/` | Servidor HTTP, rotas e registro dos pedidos |
 
-Cada assunto novo, como candidaturas, ganha a própria pasta em `internal/`, com os testes ao lado do código.
+Cada assunto novo, como candidaturas, ganha a própria pasta em `internal/`, com os testes ao lado do código. Código novo é em inglês. Rotas, campos do JSON e mensagens para as pessoas são em português.
+
+### Mudar o banco
+
+1. Crie uma migração nova em `internal/database/migrations/`, com o próximo número. Nunca mude uma que já está na `main`.
+2. Escreva a consulta em `internal/database/queries/*.sql`.
+3. Gere o código Go com o [sqlc](https://sqlc.dev/). Os arquivos `.go` dessa pasta são gerados: não mude na mão.
+
+```sh
+docker run --rm -v "$(pwd):/src" -w /src sqlc/sqlc:1.31.1 generate
+```
+
+### Mudar uma rota
+
+Mude junto o `api/openapi.yaml`. Um teste falha se uma rota ou uma resposta não estiver nele.
 
 ## Verificações
+
+Os testes usam um PostgreSQL de verdade: deixe o `docker compose up -d --wait` rodando. Cada teste cria e apaga o próprio banco, sem mexer nos seus dados. Para usar outro servidor, defina `TESTE_BANCO_URL`.
 
 | Comando | Faz |
 |---|---|
@@ -56,4 +106,4 @@ O GitHub roda as três em todo push na `main` e em todo PR que mexe em `backend/
 
 ## Logs
 
-Saem em JSON, uma linha por evento. O registro de cada pedido guarda o modelo da rota, e não o endereço completo, para nenhum dado pessoal ou token parar no log.
+Saem em JSON, uma linha por evento. O registro de cada pedido guarda o modelo da rota, e não o endereço completo, para nenhum dado pessoal ou token parar no log. Login recusado registra só o motivo.
