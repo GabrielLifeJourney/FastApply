@@ -16,7 +16,8 @@ import (
 	"github.com/lucasmarujo/FastApply/backend/internal/servidor"
 )
 
-const fakePattern = "GET /v1/dev/discord"
+// The fake page exists only in development, and the assets belong to the Swagger page.
+var undocumented = []string{"GET /v1/dev/discord", "GET /docs/"}
 
 func TestRealDiscordHasNoFakePageAndUsesSafeCookies(t *testing.T) {
 	address := &url.URL{Scheme: "https", Host: "fastapply.test"}
@@ -56,7 +57,7 @@ func fakeConfig() config.Config {
 func TestContractDescribesEveryRoute(t *testing.T) {
 	registered := []string{"GET /healthz"}
 	for _, route := range app.Routes(fakeConfig(), nil, slog.New(slog.DiscardHandler)) {
-		if route.Pattern != fakePattern {
+		if !slices.Contains(undocumented, route.Pattern) {
 			registered = append(registered, route.Pattern)
 		}
 	}

@@ -54,7 +54,7 @@ flowchart LR
 | **Contato com o recrutador** | E-mail sobre a vaga, com o currículo camaleão em PDF | Não começou |
 | **Portal** | Candidaturas, fila do robô, agenda, análises e nota de ATS | Protótipo com dados de exemplo |
 | **Mentor** | Gaps do currículo e o que estudar primeiro | Simulado, com respostas prontas |
-| **API** | Contas, dados e a ligação entre portal e robô | Base pronta, ainda sem dados |
+| **API** | Contas, dados e a ligação entre portal e robô | Login pelo Discord pronto, ainda sem candidaturas |
 | **MCP** | FastApply dentro de assistentes de IA | Não começou |
 
 > **ATS** é o sistema que as empresas usam para receber e filtrar currículos.
@@ -99,8 +99,8 @@ A primeira versão fala com o recrutador **só por e-mail**. A mensagem no Linke
 | **Portal** | `frontend/` | React, TypeScript, Vite, Tailwind, Motion e Zustand | Em uso |
 | **Robô** | `apply_automation/` | Node.js 22+, agent-browser e Chromium | Em uso |
 | **Currículo** | `apply_automation/curriculo/` | LaTeX, Tectonic e um agente de IA | Em uso |
-| **Banco de dados** | `backend/` | PostgreSQL | 🟡 Proposta |
-| **Contrato da API** | `backend/` | REST descrito em OpenAPI | 🟡 Proposta |
+| **Banco de dados** | `backend/` | PostgreSQL | Decidido |
+| **Contrato da API** | `backend/` | REST descrito em OpenAPI | Decidido |
 | **SDK do MCP** | `backend/` | SDK oficial de MCP para Go | 🟡 Proposta |
 
 **Por que Go:** a API e os MCPs compartilham as mesmas regras e os mesmos tipos, viram um executável simples de publicar e lidam bem com muitas tarefas ao mesmo tempo.
@@ -125,6 +125,8 @@ Este é o desenho alvo. Hoje o portal e o robô ainda não conversam.
 A regra que segura o desenho: **tudo passa pela API**. Portal e MCP não acessam o banco direto. Assim, permissão e limite ficam num lugar só.
 
 ### Login e segurança
+
+**No FastApply, a pessoa entra só com o Discord**, e só quem é membro do servidor da Acelera Dev. Não há cadastro nem senha. Quem hospeda a própria cópia escolhe o servidor. A sessão dura 7 dias: quem sai do servidor perde o acesso em até 7 dias.
 
 O login nas plataformas fica guardado como **sessão (cookie ou token JWT), sempre com criptografia**.
 
@@ -310,6 +312,9 @@ Também vale olhar a taxa de resposta por plataforma, o tempo até a primeira re
 | Assunto | Decisão |
 |---|---|
 | **API e MCPs** | Go |
+| **Formato da API** | REST descrito em OpenAPI |
+| **Banco de dados** | PostgreSQL |
+| **Login no FastApply** | Só pelo Discord, para membros do servidor da Acelera Dev |
 | **Onde o robô roda** | Na máquina da pessoa |
 | **Login das plataformas** | Cookie ou token JWT, guardado com criptografia |
 | **Contato com o recrutador** | Começa só por e-mail, que sai direto, sem aprovação, em tom educado e formal |
@@ -323,7 +328,5 @@ Nada aqui está decidido. A recomendação é só um ponto de partida para a con
 | Assunto | 🟡 Recomendação | Quem decide |
 |---|---|---|
 | **Quem completa os squads** | 🟡 Começar pelo Backend, que destrava o portal e o robô. Faltam 2 pessoas em IA, 1 em Backend e 3 em Frontend | Os três squads |
-| **Banco de dados** | 🟡 PostgreSQL: os dados são bem ligados entre si (pessoa, vaga, candidatura, contato) | Backend |
-| **Formato da API** | 🟡 REST descrito em OpenAPI: o portal em TypeScript pode gerar os tipos a partir do contrato | Backend, com o Frontend |
 | **Como achar o recrutador** | 🟡 Usar só o contato publicado na própria vaga ou no site da empresa. Nunca adivinhar e-mail | IA |
 | **De onde sai o e-mail** | 🟡 Da conta da própria pessoa, com a permissão dela: a resposta chega direto para ela | Backend, com o IA |

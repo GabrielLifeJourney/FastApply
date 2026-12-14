@@ -33,6 +33,10 @@ As tabelas são criadas sozinhas. Para conferir, abra http://localhost:8080/heal
 3. Você volta para o endereço do portal. Se o portal não estiver no ar, o navegador mostra um erro, mas o login já valeu.
 4. Abra http://localhost:8080/v1/conta e veja a conta.
 
+### Ver as rotas
+
+Com a API no ar, abra http://localhost:8080/docs. É o Swagger, com todas as rotas, respostas e erros. Depois de entrar, dá para testar as rotas ali mesmo. O contrato puro fica em http://localhost:8080/openapi.yaml.
+
 ### Entrar com o Discord de verdade
 
 1. Em https://discord.com/developers/applications, crie um aplicativo.
@@ -83,6 +87,7 @@ Dez logins recusados do mesmo IP em 15 minutos bloqueiam novas tentativas dele p
 | `internal/config/` | Leitura e conferência das variáveis de ambiente |
 | `internal/database/` | Conexão, migrações e consultas do PostgreSQL |
 | `internal/discord/` | Conversa com o Discord, e o Discord de mentira |
+| `internal/docs/` | A página do Swagger e o contrato publicado |
 | `internal/problem/` | Formato único de erro, o da RFC 9457 |
 | `internal/servidor/` | Servidor HTTP, rotas e registro dos pedidos |
 

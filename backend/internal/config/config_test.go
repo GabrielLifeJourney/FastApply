@@ -104,7 +104,7 @@ func TestInvalidValuesAreRefusedWithoutBeingShown(t *testing.T) {
 		"fake is not a boolean":      {developmentWith(map[string]string{VarDiscordFake: secret}), VarDiscordFake},
 		"proxies is not a number":    {productionWith(map[string]string{VarProxies: secret}), VarProxies},
 		"proxies is negative":        {productionWith(map[string]string{VarProxies: "-1"}), VarProxies},
-		"hosts differ":             {developmentWith(map[string]string{VarPortalURL: "http://127.0.0.1:5173"}), VarPortalURL},
+		"hosts differ":               {developmentWith(map[string]string{VarPortalURL: "http://127.0.0.1:5173"}), VarPortalURL},
 		"production without https": {productionWith(map[string]string{
 			VarPublicURL: "http://fastapply.test", VarPortalURL: "http://fastapply.test",
 		}), VarPublicURL},
