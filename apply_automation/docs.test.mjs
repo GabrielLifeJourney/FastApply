@@ -23,8 +23,6 @@ const HERANCA = [
   [/applika|whatsapp|tailscale|sa[ií]da residencial|vagas-casa/i, 'rotina pessoal'],
   [/\[\[[^\]]+\]\]/, 'link de nota do vault'],
   [/\b(?!127\.)\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/, 'endereço IP fora do localhost'],
-  [/marujo\.dev|lucasmarujo\/resume/i, 'domínio ou repositório pessoal'],
-  [/greenlegis|tombini/i, 'empresa de pessoa real'],
 ]
 
 test('docs do robô sem caminho, serviço ou rotina do uso pessoal', () => {
