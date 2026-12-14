@@ -2,7 +2,7 @@
 
 API em Go que guarda os dados e vai ligar o portal, o robô e o MCP.
 
-Hoje ela tem o login pelo Discord e as sessões. As candidaturas vêm no próximo card.
+Hoje ela tem o login pelo Discord e guarda as candidaturas de cada pessoa. O portal já usa o login, mas ainda mostra candidaturas de exemplo.
 
 ## Rodar
 
@@ -36,6 +36,13 @@ As tabelas são criadas sozinhas. Para conferir, abra http://localhost:8080/heal
 ### Ver as rotas
 
 Com a API no ar, abra http://localhost:8080/docs. É o Swagger, com todas as rotas, respostas e erros. Depois de entrar, dá para testar as rotas ali mesmo. O contrato puro fica em http://localhost:8080/openapi.yaml.
+
+### Usar as candidaturas
+
+Duas regras evitam perder dados. Quem chama a API precisa seguir as duas:
+
+- **Ao criar**, mande o cabeçalho `Idempotency-Key` com um código único por envio, como um UUID. Se a resposta não chegar, repita com o mesmo código: a API devolve a candidatura que já existe, sem criar outra.
+- **Ao mudar etapa ou notas**, mande a `atualizadaEm` da candidatura que está na tela. Se a resposta for 409, ela mudou em outro lugar: busque de novo antes de repetir.
 
 ### Entrar com o Discord de verdade
 
@@ -83,6 +90,7 @@ Dez logins recusados do mesmo IP em 15 minutos bloqueiam novas tentativas dele p
 | `api/` | O contrato OpenAPI e a conferência dele nos testes |
 | `cmd/api/` | O começo do programa: lê a configuração e liga as peças |
 | `internal/app/` | Monta as rotas a partir da configuração |
+| `internal/application/` | Candidaturas: criar, listar, mudar de etapa, anotar e arquivar |
 | `internal/auth/` | Login, sessões e a proteção das rotas |
 | `internal/config/` | Leitura e conferência das variáveis de ambiente |
 | `internal/database/` | Conexão, migrações e consultas do PostgreSQL |
@@ -91,7 +99,7 @@ Dez logins recusados do mesmo IP em 15 minutos bloqueiam novas tentativas dele p
 | `internal/problem/` | Formato único de erro, o da RFC 9457 |
 | `internal/servidor/` | Servidor HTTP, rotas e registro dos pedidos |
 
-Cada assunto novo, como candidaturas, ganha a própria pasta em `internal/`, com os testes ao lado do código. Código novo e rotas são em inglês. Campos do JSON e mensagens para as pessoas são em português.
+Cada assunto novo ganha a própria pasta em `internal/`, com os testes ao lado do código. Código novo e rotas são em inglês. Campos do JSON e mensagens para as pessoas são em português.
 
 ### Mudar o banco
 

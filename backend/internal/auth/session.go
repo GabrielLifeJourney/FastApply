@@ -47,6 +47,13 @@ func (a *Auth) requireSession(next http.HandlerFunc) http.Handler {
 	}))
 }
 
+// Protect guards a route of another package: it needs a live session and refuses changes from other websites.
+func (a *Auth) Protect(next func(w http.ResponseWriter, r *http.Request, accountID string)) http.Handler {
+	return a.sameSite(a.requireSession(func(w http.ResponseWriter, r *http.Request) {
+		next(w, r, current(r.Context()).AccountID)
+	}))
+}
+
 func refuseSession(w http.ResponseWriter) {
 	problem.Write(w, http.StatusUnauthorized, problem.NoSession, "Entre para continuar.")
 }
