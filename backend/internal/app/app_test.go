@@ -18,6 +18,33 @@ import (
 
 const fakePattern = "GET /v1/dev/discord"
 
+func TestRealDiscordHasNoFakePageAndUsesSafeCookies(t *testing.T) {
+	address := &url.URL{Scheme: "https", Host: "fastapply.test"}
+	routes := app.Routes(config.Config{
+		PublicURL: address,
+		PortalURL: address,
+		Discord:   config.Discord{ClientID: "id", ClientSecret: "secret", ServerID: "42"},
+	}, nil, slog.New(slog.DiscardHandler))
+	handler := servidor.Novo(slog.New(slog.DiscardHandler), routes...).Handler
+
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "https://fastapply.test/v1/dev/discord", nil))
+	if recorder.Code != http.StatusNotFound {
+		t.Errorf("the fake page answered %d", recorder.Code)
+	}
+
+	recorder = httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "https://fastapply.test/v1/auth/discord", nil))
+	if location := recorder.Header().Get("Location"); !strings.HasPrefix(location, "https://discord.com/oauth2/authorize?") ||
+		!strings.Contains(location, url.QueryEscape("https://fastapply.test/v1/auth/discord/retorno")) {
+		t.Errorf("login goes to %q", location)
+	}
+	cookies := recorder.Result().Cookies()
+	if len(cookies) != 1 || !cookies[0].Secure || !strings.HasPrefix(cookies[0].Name, "__Host-") {
+		t.Errorf("unsafe cookies: %v", cookies)
+	}
+}
+
 func fakeConfig() config.Config {
 	return config.Config{
 		PublicURL: &url.URL{Scheme: "http", Host: "localhost:8080"},

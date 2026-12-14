@@ -16,7 +16,13 @@ import (
 )
 
 func Routes(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger) []servidor.Route {
-	fake := discord.NewFake(cfg.PublicURL, cfg.PublicURL.JoinPath(auth.CallbackPath))
+	callbackURL := cfg.PublicURL.JoinPath(auth.CallbackPath)
+	if !cfg.Discord.Fake {
+		client := discord.NewClient(cfg.Discord.ClientID, cfg.Discord.ClientSecret, cfg.Discord.ServerID, callbackURL)
+		return auth.New(client, pool, cfg.PublicURL, cfg.PortalURL, log).Routes()
+	}
+
+	fake := discord.NewFake(cfg.PublicURL, callbackURL)
 	pattern, page := fake.Page()
 	routes := auth.New(fake, pool, cfg.PublicURL, cfg.PortalURL, log).Routes()
 	routes = append(routes, servidor.Route{Pattern: pattern, Handler: page})
