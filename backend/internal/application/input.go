@@ -28,6 +28,7 @@ const (
 
 var (
 	platforms = []string{"LinkedIn", "Gupy", "Ashby", "Greenhouse", "Lever"}
+	stages    = []string{firstStage, "triagem", "tecnica", "final", "oferta", "recusada"}
 
 	keyPattern = regexp.MustCompile(`^[!-~]{1,200}$`)
 )

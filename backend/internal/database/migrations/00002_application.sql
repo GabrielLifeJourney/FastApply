@@ -14,7 +14,8 @@ CREATE TABLE application (
     UNIQUE (account_id, idempotency_key)
 );
 
-CREATE INDEX application_newest_first ON application (account_id, sent_at DESC, id DESC);
+-- The included columns let the count of a whole account skip the table.
+CREATE INDEX application_newest_first ON application (account_id, sent_at DESC, id DESC) INCLUDE (archived, platform);
 
 -- The current stage is the last row here. It has no column of its own, so the two can never disagree.
 CREATE TABLE application_stage (

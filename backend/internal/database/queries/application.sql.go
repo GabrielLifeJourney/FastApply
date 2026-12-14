@@ -33,11 +33,32 @@ func (q *Queries) AddStage(ctx context.Context, arg AddStageParams) error {
 }
 
 const countApplications = `-- name: CountApplications :one
-SELECT count(*) FROM application WHERE account_id = $1
+SELECT count(*)
+FROM application
+WHERE account_id = $1
+    AND ($2::boolean OR NOT archived)
+    AND ($3::text = '' OR platform = $3)
+    AND ($4::text = '' OR strpos(search_text, $4) > 0)
+    AND ($5::text = '' OR $5 = (SELECT s.stage FROM application_stage s WHERE s.application_id = application.id ORDER BY s.position DESC LIMIT 1))
 `
 
-func (q *Queries) CountApplications(ctx context.Context, accountID string) (int64, error) {
-	row := q.db.QueryRow(ctx, countApplications, accountID)
+type CountApplicationsParams struct {
+	AccountID       string
+	IncludeArchived bool
+	Platform        string
+	Search          string
+	Stage           string
+}
+
+// The filters are the same as in ListApplications.
+func (q *Queries) CountApplications(ctx context.Context, arg CountApplicationsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countApplications,
+		arg.AccountID,
+		arg.IncludeArchived,
+		arg.Platform,
+		arg.Search,
+		arg.Stage,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -142,14 +163,22 @@ SELECT id, company, role, platform, notes, archived, sent_at, updated_at,
     ARRAY(SELECT s.entered_at FROM application_stage s WHERE s.application_id = application.id ORDER BY s.position)::timestamptz[] AS entered
 FROM application
 WHERE account_id = $1
+    AND ($2::boolean OR NOT archived)
+    AND ($3::text = '' OR platform = $3)
+    AND ($4::text = '' OR strpos(search_text, $4) > 0)
+    AND ($5::text = '' OR $5 = (SELECT s.stage FROM application_stage s WHERE s.application_id = application.id ORDER BY s.position DESC LIMIT 1))
 ORDER BY sent_at DESC, id DESC
-LIMIT $3 OFFSET $2
+LIMIT $7 OFFSET $6
 `
 
 type ListApplicationsParams struct {
-	AccountID string
-	Skipped   int32
-	PageSize  int32
+	AccountID       string
+	IncludeArchived bool
+	Platform        string
+	Search          string
+	Stage           string
+	Skipped         int32
+	PageSize        int32
 }
 
 type ListApplicationsRow struct {
@@ -166,7 +195,15 @@ type ListApplicationsRow struct {
 }
 
 func (q *Queries) ListApplications(ctx context.Context, arg ListApplicationsParams) ([]ListApplicationsRow, error) {
-	rows, err := q.db.Query(ctx, listApplications, arg.AccountID, arg.Skipped, arg.PageSize)
+	rows, err := q.db.Query(ctx, listApplications,
+		arg.AccountID,
+		arg.IncludeArchived,
+		arg.Platform,
+		arg.Search,
+		arg.Stage,
+		arg.Skipped,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}

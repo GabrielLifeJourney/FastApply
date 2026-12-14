@@ -25,8 +25,19 @@ SELECT id, company, role, platform, notes, archived, sent_at, updated_at,
     ARRAY(SELECT s.entered_at FROM application_stage s WHERE s.application_id = application.id ORDER BY s.position)::timestamptz[] AS entered
 FROM application
 WHERE account_id = @account_id
+    AND (@include_archived::boolean OR NOT archived)
+    AND (@platform::text = '' OR platform = @platform)
+    AND (@search::text = '' OR strpos(search_text, @search) > 0)
+    AND (@stage::text = '' OR @stage = (SELECT s.stage FROM application_stage s WHERE s.application_id = application.id ORDER BY s.position DESC LIMIT 1))
 ORDER BY sent_at DESC, id DESC
 LIMIT @page_size OFFSET @skipped;
 
+-- The filters are the same as in ListApplications.
 -- name: CountApplications :one
-SELECT count(*) FROM application WHERE account_id = @account_id;
+SELECT count(*)
+FROM application
+WHERE account_id = @account_id
+    AND (@include_archived::boolean OR NOT archived)
+    AND (@platform::text = '' OR platform = @platform)
+    AND (@search::text = '' OR strpos(search_text, @search) > 0)
+    AND (@stage::text = '' OR @stage = (SELECT s.stage FROM application_stage s WHERE s.application_id = application.id ORDER BY s.position DESC LIMIT 1));

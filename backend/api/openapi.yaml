@@ -195,16 +195,53 @@ paths:
       tags: [Candidaturas]
       operationId: listarCandidaturas
       summary: Lista as candidaturas da pessoa
-      description: Da enviada mais nova para a mais antiga.
+      description: Da enviada mais nova para a mais antiga. Os filtros se somam.
       security:
         - sessao: []
+      parameters:
+        - name: busca
+          in: query
+          description: Trecho da empresa ou do cargo, sem diferenciar maiúsculas e acentos.
+          schema:
+            type: string
+            maxLength: 200
+        - name: etapa
+          in: query
+          schema:
+            $ref: '#/components/schemas/Etapa'
+        - name: plataforma
+          in: query
+          schema:
+            $ref: '#/components/schemas/Plataforma'
+        - name: incluirArquivadas
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: pagina
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000000
+            default: 1
+        - name: limite
+          in: query
+          description: Quantas vêm em cada página.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
       responses:
         '200':
-          description: Uma página da lista.
+          description: Uma página da lista. Vem vazia quando nada atende aos filtros ou a página passa da última.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListaCandidaturas'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
         '401':
           $ref: '#/components/responses/SemSessao'
         '500':

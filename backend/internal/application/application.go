@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"regexp"
 	"time"
 
@@ -18,10 +19,7 @@ import (
 	"github.com/lucasmarujo/FastApply/backend/internal/servidor"
 )
 
-const (
-	path     = "/v1/applications"
-	pageSize = 20
-)
+const path = "/v1/applications"
 
 var (
 	uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
@@ -107,12 +105,36 @@ type page struct {
 }
 
 func (a *Applications) list(w http.ResponseWriter, r *http.Request, accountID string) {
-	total, err := a.queries.CountApplications(r.Context(), accountID)
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		refuseRequest(w)
+		return
+	}
+	f, wrong := readFilter(query)
+	if len(wrong) > 0 {
+		refuseRequest(w, wrong...)
+		return
+	}
+	total, err := a.queries.CountApplications(r.Context(), queries.CountApplicationsParams{
+		AccountID:       accountID,
+		IncludeArchived: f.includeArchived,
+		Platform:        f.platform,
+		Search:          f.search,
+		Stage:           f.stage,
+	})
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	rows, err := a.queries.ListApplications(r.Context(), queries.ListApplicationsParams{AccountID: accountID, PageSize: pageSize})
+	rows, err := a.queries.ListApplications(r.Context(), queries.ListApplicationsParams{
+		AccountID:       accountID,
+		IncludeArchived: f.includeArchived,
+		Platform:        f.platform,
+		Search:          f.search,
+		Stage:           f.stage,
+		Skipped:         int32((f.page - 1) * f.limit),
+		PageSize:        int32(f.limit),
+	})
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -123,11 +145,11 @@ func (a *Applications) list(w http.ResponseWriter, r *http.Request, accountID st
 	}
 	writeJSON(w, http.StatusOK, page{
 		Items:      items,
-		Number:     1,
-		Limit:      pageSize,
+		Number:     f.page,
+		Limit:      f.limit,
 		Count:      len(items),
 		Total:      total,
-		TotalPages: (total + pageSize - 1) / pageSize,
+		TotalPages: (total + int64(f.limit) - 1) / int64(f.limit),
 	})
 }
 
