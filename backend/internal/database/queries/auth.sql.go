@@ -36,6 +36,24 @@ func (q *Queries) DeleteExpiredSessions(ctx context.Context, accountID string) e
 	return err
 }
 
+const deleteSession = `-- name: DeleteSession :execrows
+DELETE FROM session WHERE id = $1 AND account_id = $2 AND expires_at > now()
+`
+
+type DeleteSessionParams struct {
+	ID        string
+	AccountID string
+}
+
+// The account is part of the condition, so nobody can end a session that is not theirs.
+func (q *Queries) DeleteSession(ctx context.Context, arg DeleteSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSession, arg.ID, arg.AccountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteSessionByToken = `-- name: DeleteSessionByToken :exec
 DELETE FROM session WHERE token_hash = $1
 `
@@ -76,6 +94,45 @@ func (q *Queries) FindSession(ctx context.Context, tokenHash []byte) (FindSessio
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const listSessions = `-- name: ListSessions :many
+SELECT id, user_agent, created_at, expires_at
+FROM session
+WHERE account_id = $1 AND expires_at > now()
+ORDER BY created_at DESC, id DESC
+`
+
+type ListSessionsRow struct {
+	ID        string
+	UserAgent string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
+func (q *Queries) ListSessions(ctx context.Context, accountID string) ([]ListSessionsRow, error) {
+	rows, err := q.db.Query(ctx, listSessions, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSessionsRow
+	for rows.Next() {
+		var i ListSessionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserAgent,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const saveAccount = `-- name: SaveAccount :one

@@ -28,6 +28,7 @@ type Auth struct {
 	queries  *queries.Queries
 	portal   *url.URL
 	cookies  cookieJar
+	sameSite func(http.Handler) http.Handler
 	log      *slog.Logger
 }
 
@@ -39,6 +40,7 @@ func New(provider Provider, pool *pgxpool.Pool, publicURL, portal *url.URL, log 
 		queries:  queries.New(pool),
 		portal:   portal,
 		cookies:  cookieJar{secure: publicURL.Scheme == "https"},
+		sameSite: trustedOrigins(origin(publicURL), origin(portal)),
 		log:      log,
 	}
 }
@@ -47,9 +49,14 @@ func (a *Auth) Routes() []servidor.Route {
 	return []servidor.Route{
 		{Pattern: "GET /v1/auth/discord", Handler: noStore(http.HandlerFunc(a.start))},
 		{Pattern: "GET " + CallbackPath, Handler: noStore(http.HandlerFunc(a.callback))},
+		{Pattern: "POST /v1/auth/sair", Handler: a.sameSite(a.requireSession(a.logout))},
 		{Pattern: "GET /v1/conta", Handler: a.requireSession(a.account)},
+		{Pattern: "GET /v1/sessoes", Handler: a.requireSession(a.listSessions)},
+		{Pattern: "DELETE /v1/sessoes/{id}", Handler: a.sameSite(a.requireSession(a.endSession))},
 	}
 }
+
+func origin(address *url.URL) string { return address.Scheme + "://" + address.Host }
 
 func noStore(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -16,6 +16,16 @@ DELETE FROM session WHERE account_id = $1 AND expires_at <= now();
 -- name: DeleteSessionByToken :exec
 DELETE FROM session WHERE token_hash = $1;
 
+-- name: ListSessions :many
+SELECT id, user_agent, created_at, expires_at
+FROM session
+WHERE account_id = $1 AND expires_at > now()
+ORDER BY created_at DESC, id DESC;
+
+-- The account is part of the condition, so nobody can end a session that is not theirs.
+-- name: DeleteSession :execrows
+DELETE FROM session WHERE id = $1 AND account_id = $2 AND expires_at > now();
+
 -- name: FindSession :one
 SELECT session.id AS session_id, account.id AS account_id, account.discord_id, account.username,
     account.display_name, account.avatar, account.created_at
