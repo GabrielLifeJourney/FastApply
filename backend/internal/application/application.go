@@ -21,11 +21,24 @@ import (
 
 const path = "/v1/applications"
 
-var (
-	uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
+var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 
-	errNotFound  = errors.New("application not found")
-	errKeyReused = errors.New("idempotency key reused with other data")
+// refusal is an answer for the person, and not a failure of the API.
+type refusal struct {
+	status int
+	code   problem.Code
+	detail string
+}
+
+func (r refusal) Error() string { return r.detail }
+
+var (
+	errNotFound      = refusal{http.StatusNotFound, problem.NotFound, "Esta candidatura não existe."}
+	errStageNotFound = refusal{http.StatusNotFound, problem.NotFound, "Esta mudança de etapa não existe."}
+	errKeyReused     = refusal{http.StatusConflict, problem.Conflict, "Este código de envio já foi usado em outra candidatura."}
+	errStale         = refusal{http.StatusConflict, problem.Conflict, "Esta candidatura mudou depois que você abriu. Recarregue para ver como ela está."}
+	errFirstStage    = refusal{http.StatusConflict, problem.Conflict, "A primeira etapa não pode ser desfeita."}
+	errNotLastStage  = refusal{http.StatusConflict, problem.Conflict, "Só a última mudança de etapa pode ser desfeita."}
 )
 
 // Guard only lets a request through with a live session, and says whose it is.
@@ -47,6 +60,8 @@ func (a *Applications) Routes() []servidor.Route {
 		{Pattern: "GET " + path, Handler: a.guard(a.list)},
 		{Pattern: "POST " + path, Handler: a.guard(a.create)},
 		{Pattern: "GET " + path + "/{id}", Handler: a.guard(a.show)},
+		{Pattern: "PATCH " + path + "/{id}/stage", Handler: a.guard(a.changeStage)},
+		{Pattern: "DELETE " + path + "/{id}/stages/{em}", Handler: a.guard(a.undoStage)},
 	}
 }
 
@@ -242,15 +257,12 @@ func now() time.Time {
 }
 
 func (a *Applications) fail(w http.ResponseWriter, r *http.Request, err error) {
-	switch {
-	case errors.Is(err, errNotFound):
-		problem.Write(w, http.StatusNotFound, problem.NotFound, "Esta candidatura não existe.")
-	case errors.Is(err, errKeyReused):
-		problem.Write(w, http.StatusConflict, problem.Conflict, "Este código de envio já foi usado em outra candidatura.")
-	default:
-		a.log.ErrorContext(r.Context(), "o pedido falhou", "erro", err.Error())
-		problem.Write(w, http.StatusInternalServerError, problem.Internal, "Algo deu errado. Tente de novo em instantes.")
+	if refused, ok := errors.AsType[refusal](err); ok {
+		problem.Write(w, refused.status, refused.code, refused.detail)
+		return
 	}
+	a.log.ErrorContext(r.Context(), "o pedido falhou", "erro", err.Error())
+	problem.Write(w, http.StatusInternalServerError, problem.Internal, "Algo deu errado. Tente de novo em instantes.")
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

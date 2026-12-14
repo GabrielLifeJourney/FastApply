@@ -12,6 +12,16 @@ SELECT id FROM application WHERE account_id = $1 AND idempotency_key = $2;
 INSERT INTO application_stage (application_id, position, stage, entered_at)
 VALUES ($1, $2, $3, $4);
 
+-- name: RemoveStage :exec
+DELETE FROM application_stage WHERE application_id = $1 AND position = $2;
+
+-- Makes other changes to this application wait for this transaction.
+-- name: LockApplication :exec
+SELECT 1 FROM application WHERE id = $1 AND account_id = $2 FOR UPDATE;
+
+-- name: UpdateApplication :exec
+UPDATE application SET notes = $3, archived = $4, updated_at = $5 WHERE id = $1 AND account_id = $2;
+
 -- name: FindApplication :one
 SELECT id, company, role, platform, notes, archived, sent_at, updated_at,
     ARRAY(SELECT s.stage FROM application_stage s WHERE s.application_id = application.id ORDER BY s.position)::text[] AS stages,

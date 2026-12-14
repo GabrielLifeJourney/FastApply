@@ -232,3 +232,55 @@ func (q *Queries) ListApplications(ctx context.Context, arg ListApplicationsPara
 	}
 	return items, nil
 }
+
+const lockApplication = `-- name: LockApplication :exec
+SELECT 1 FROM application WHERE id = $1 AND account_id = $2 FOR UPDATE
+`
+
+type LockApplicationParams struct {
+	ID        string
+	AccountID string
+}
+
+// Makes other changes to this application wait for this transaction.
+func (q *Queries) LockApplication(ctx context.Context, arg LockApplicationParams) error {
+	_, err := q.db.Exec(ctx, lockApplication, arg.ID, arg.AccountID)
+	return err
+}
+
+const removeStage = `-- name: RemoveStage :exec
+DELETE FROM application_stage WHERE application_id = $1 AND position = $2
+`
+
+type RemoveStageParams struct {
+	ApplicationID string
+	Position      int32
+}
+
+func (q *Queries) RemoveStage(ctx context.Context, arg RemoveStageParams) error {
+	_, err := q.db.Exec(ctx, removeStage, arg.ApplicationID, arg.Position)
+	return err
+}
+
+const updateApplication = `-- name: UpdateApplication :exec
+UPDATE application SET notes = $3, archived = $4, updated_at = $5 WHERE id = $1 AND account_id = $2
+`
+
+type UpdateApplicationParams struct {
+	ID        string
+	AccountID string
+	Notes     string
+	Archived  bool
+	UpdatedAt time.Time
+}
+
+func (q *Queries) UpdateApplication(ctx context.Context, arg UpdateApplicationParams) error {
+	_, err := q.db.Exec(ctx, updateApplication,
+		arg.ID,
+		arg.AccountID,
+		arg.Notes,
+		arg.Archived,
+		arg.UpdatedAt,
+	)
+	return err
+}

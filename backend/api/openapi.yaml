@@ -334,6 +334,105 @@ paths:
           $ref: '#/components/responses/CandidaturaNaoEncontrada'
         '500':
           $ref: '#/components/responses/ErroInterno'
+  /v1/applications/{id}/stage:
+    parameters:
+      - $ref: '#/components/parameters/Candidatura'
+    patch:
+      tags: [Candidaturas]
+      operationId: mudarEtapa
+      summary: Muda a etapa
+      description: A etapa entra no fim do `historico`, com a data de agora. Pedir a etapa atual não muda nada.
+      security:
+        - sessao: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [etapa, atualizadaEm]
+              properties:
+                etapa:
+                  $ref: '#/components/schemas/Etapa'
+                atualizadaEm:
+                  $ref: '#/components/schemas/VersaoVista'
+      responses:
+        '200':
+          description: A candidatura como ficou.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidatura'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/CandidaturaNaoEncontrada'
+        '409':
+          $ref: '#/components/responses/CandidaturaMudou'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/applications/{id}/stages/{em}:
+    parameters:
+      - $ref: '#/components/parameters/Candidatura'
+    delete:
+      tags: [Candidaturas]
+      operationId: desfazerEtapa
+      summary: Desfaz a última mudança de etapa
+      description: A mudança some do `historico`, e a candidatura volta à etapa anterior.
+      security:
+        - sessao: []
+      parameters:
+        - name: em
+          in: path
+          required: true
+          description: O `em` da última etapa do `historico`.
+          schema:
+            $ref: '#/components/schemas/Momento'
+      responses:
+        '200':
+          description: A candidatura como ficou.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidatura'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          description: A candidatura não existe ou é de outra conta, ou a mudança não existe ou já foi desfeita.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Esta mudança de etapa não existe.
+                codigo: nao_encontrado
+        '409':
+          description: Esta não é mais a última mudança, ou é a primeira etapa. Nada foi desfeito.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                type: about:blank
+                title: Conflict
+                status: 409
+                detail: Só a última mudança de etapa pode ser desfeita.
+                codigo: conflito
+        '500':
+          $ref: '#/components/responses/ErroInterno'
 components:
   parameters:
     Candidatura:
@@ -451,6 +550,11 @@ components:
       type: integer
       format: int64
       description: Milissegundos desde 1970 (Unix).
+      example: 1797000000000
+    VersaoVista:
+      type: integer
+      format: int64
+      description: A `atualizadaEm` da candidatura que está na tela. Se já for outra, a API responde 409 e não muda nada.
       example: 1797000000000
     NovaCandidatura:
       type: object
@@ -609,6 +713,18 @@ components:
             status: 404
             detail: Esta candidatura não existe.
             codigo: nao_encontrado
+    CandidaturaMudou:
+      description: A candidatura mudou depois da `atualizadaEm` enviada. Nada foi salvo; busque de novo antes de repetir.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            detail: Esta candidatura mudou depois que você abriu. Recarregue para ver como ela está.
+            codigo: conflito
     SemSessao:
       description: Sem sessão, ou com sessão vencida ou encerrada.
       content:
