@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Candidatura automática às vagas dos ATS (Ashby, Greenhouse, Lever) pelo navegador da ponte (wrapper `nav`,
-// serviço `vagas`, perfil persistente). Skill: 02-Habilidades/buscar-vagas.md.
+// Candidatura automática às vagas dos ATS (Ashby, Greenhouse, Lever) pelo navegador (wrapper `nav`,
+// serviço `vagas`, perfil persistente). Procedimento: AGENTS.md.
 //
-// Uso (no container da ponte; dados em /dados/vagas, ou VAGAS_DIR):
+// Uso (dados em VAGAS_DIR, padrão /dados/vagas):
 //   node candidatar.mjs formulario <id|url>          abre o formulário e imprime os campos (JSON)
 //   node candidatar.mjs rascunho <id|url>            os campos com as respostas padrão de respostas.json já sugeridas
 //   node candidatar.mjs enviar <id|url> < resp.json  preenche, confere, tira screenshot e envia; resp.json = { chave: valor }
@@ -15,8 +15,8 @@
 //
 // Fontes plugáveis (fontes/*.mjs: LinkedIn, Gupy): `enviar` delega para fonte.enviar com o currículo camaleão da vaga
 // (ou o original) e as respostas. ATS sem envio automático (SmartRecruiters, Recruitee, Teamtailor, Workable) devolvem
-// "desconhecido" com o link, sem tentar. Nunca se candidata à Greenlegis (empresa do usuário) nem às de bloqueadas.json:
-// checado antes de abrir e de novo na página, logo antes do clique final, em qualquer fonte.
+// "desconhecido" com o link, sem tentar. Nunca se candidata às empresas de bloqueadas.json: checado antes de abrir e
+// de novo na página, logo antes do clique final, em qualquer fonte.
 // Regras: nunca resolve nem contorna captcha. Desafio visível = resultado "captcha" e para; no modo --assistido, a
 // vaga fica preenchida na tela do captcha e uma pessoa resolve o desafio (o script só espera). Nunca reenvia uma vaga
 // "enviada", "enviando" ou "desconhecido" sem alguém conferir a tela (comando conferir).
@@ -25,7 +25,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { caminhos as caminhosCamaleao, idiomaDaVaga } from '../curriculo/camaleao.mjs'
-import { empresaBloqueada, lerBloqueadas, lerDescricao } from './fontes/comum.mjs'
+import { bloqueadaNoTexto, empresaBloqueada, lerBloqueadas, lerDescricao } from './fontes/comum.mjs'
 import { carregarFontes } from './vagas.mjs'
 
 export const DIR = process.env.VAGAS_DIR || '/dados/vagas'
@@ -969,15 +969,15 @@ const BOTAO_ENVIAR = {
 
 // ---------- Empresa bloqueada e fontes plugáveis ----------
 
-// O nome ou slug bloqueado da vaga (Greenlegis sempre; slugs de bloqueadas.json), ou null.
+// O nome ou slug bloqueado da vaga (slugs de bloqueadas.json), ou null.
 export function bloqueioDaVaga(vaga, bloqueadas = []) {
   const slugDoId = String(vaga?.id ?? '').split(':')[1]
   return [vaga?.empresa, vaga?.slug, slugDoId].filter(Boolean).find((n) => empresaBloqueada(n, bloqueadas)) ?? null
 }
 
-// A Greenlegis citada na página (título ou texto) logo antes do clique final. "Green legislation" não conta.
-export function paginaDaGreenlegis(texto) {
-  return /green[\s._-]*l[eé]gis\b/i.test(String(texto ?? '').normalize('NFC'))
+// A empresa bloqueada citada na página (url, título ou texto) logo antes do clique final, ou null.
+export function paginaBloqueada(texto, bloqueadas = []) {
+  return bloqueadaNoTexto(texto, bloqueadas)
 }
 
 // ATS que o vagas.mjs busca mas sem envio automático pelo navegador: a pessoa se candidata pela página.
@@ -1109,11 +1109,12 @@ async function enviar(entrada, textoRespostas, { seco = false, assistido = false
   if (seco) return { id, resultado: 'seco', detalhes: { preenchidos: lidos, desconhecidas: validacao.desconhecidas }, screenshots: screenshots.filter(Boolean) }
   if (assistido && antes?.captcha?.visivel) return aguardarCaptcha(id, lido.url, antes, screenshots)
   // 2ª checagem da empresa, na página aberta, logo antes do clique final.
-  if (paginaDaGreenlegis(`${antes?.url ?? ''} ${antes?.texto ?? ''}`))
+  const naPagina = paginaBloqueada(`${antes?.url ?? ''} ${antes?.texto ?? ''}`, bloqueadas)
+  if (naPagina)
     return {
       id,
       resultado: 'recusada',
-      detalhes: { motivo: 'empresa bloqueada (Greenlegis na página, antes do clique final)' },
+      detalhes: { motivo: `empresa bloqueada (${naPagina} na página, antes do clique final)` },
       screenshots: screenshots.filter(Boolean),
     }
   atualizarEnvios(id, { estado: 'enviando', url: lido.url })

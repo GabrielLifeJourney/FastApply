@@ -1,7 +1,7 @@
 // Testes da fonte Gupy, sem rede e sem navegador: node --test fontes/gupy.test.mjs
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -14,7 +14,7 @@ const DIA = 24 * 60 * 60 * 1000
 const envios = () => JSON.parse(readFileSync(join(PASTA, 'gupy-envios.json'), 'utf8'))
 
 beforeEach(() => {
-  writeFileSync(join(PASTA, 'bloqueadas.json'), JSON.stringify(['anyone-ai', 'greenlegis']))
+  writeFileSync(join(PASTA, 'bloqueadas.json'), JSON.stringify(['spam-co', 'atualtech']))
   writeFileSync(join(PASTA, 'gupy-envios.json'), '{}')
 })
 
@@ -103,21 +103,67 @@ test('cargoGupy aceita dev em português e inglês e recusa outras engenharias',
     assert.equal(gupy.cargoGupy(t), false, t)
 })
 
-test('filtrarGupy tira a Greenlegis em qualquer grafia e as de bloqueadas.json', () => {
+test('filtrarGupy tira as empresas de bloqueadas.json em qualquer grafia', () => {
   const itens = [
-    item({ id: 1, careerPageName: 'Green Legis Tecnologia' }),
-    item({ id: 2, careerPageName: 'GREENLÉGIS' }),
-    item({ id: 3, careerPageName: 'Empresa X', slug: 'green-legis' }), // só o subdomínio entrega
-    item({ id: 4, careerPageName: 'Anyone AI' }),
-    item({ id: 5, careerPageName: 'Legis Green' }), // outra empresa
+    item({ id: 1, careerPageName: 'Atual Tech Tecnologia' }),
+    item({ id: 2, careerPageName: 'ATUAL TÉCH' }),
+    item({ id: 3, careerPageName: 'Empresa X', slug: 'atual-tech' }), // só o subdomínio entrega
+    item({ id: 4, careerPageName: 'Spam Co' }),
+    item({ id: 5, careerPageName: 'Tech Atual' }), // outra empresa
   ]
-  const vagas = gupy.filtrarGupy(itens, { dias: 3, agora: AGORA, bloqueadas: ['anyone-ai'] })
+  const vagas = gupy.filtrarGupy(itens, { dias: 3, agora: AGORA, bloqueadas: ['atualtech', 'spam-co'] })
   assert.deepEqual(
     vagas.map((v) => v.id),
     ['gupy:acme:5'],
   )
-  // Mesmo com a lista vazia, a Greenlegis sai.
-  assert.equal(gupy.filtrarGupy([item({ careerPageName: 'Greenlegis' })], { dias: 3, agora: AGORA, bloqueadas: [] }).length, 0)
+  // Sem lista, nenhuma empresa sai: nada fica fixo no código.
+  assert.equal(gupy.filtrarGupy([item({ careerPageName: 'Acme Corp' })], { dias: 3, agora: AGORA, bloqueadas: [] }).length, 1)
+})
+
+test('filtrarGupy e buscar usam os cargos da pessoa quando há cargos.json', async () => {
+  const cargos = { cargos: ['product designer'], fora: ['estágio'] }
+  const itens = [
+    item({ id: 1, name: 'Product Designer Pleno' }),
+    item({ id: 2, name: 'Desenvolvedor Backend Pleno' }),
+    item({ id: 3, name: 'Estágio Product Designer' }),
+  ]
+  assert.deepEqual(
+    gupy.filtrarGupy(itens, { dias: 3, agora: AGORA, bloqueadas: [], cargos }).map((v) => v.id),
+    ['gupy:acme:1'],
+  )
+  const pedidas = []
+  const buscarJson = async (url) => {
+    pedidas.push(url)
+    return url.includes('offset=0') ? { data: itens } : { data: [] }
+  }
+  const vagas = await gupy.buscar({ dias: 3, agora: AGORA, cargos, bloqueadas: [], buscarJson })
+  assert.deepEqual(
+    vagas.map((v) => v.id),
+    ['gupy:acme:1'],
+  )
+  assert.deepEqual(pedidas, [`https://portal.gupy.io/api/job-search/jobs?jobName=product%20designer&workplaceType=remote&limit=100&offset=0`])
+})
+
+test('lerCargos: sem cargos.json usa o padrão; arquivo quebrado ou sem cargos para com mensagem clara', () => {
+  const caminho = join(PASTA, 'cargos.json')
+  assert.equal(gupy.lerCargos(), null)
+  try {
+    writeFileSync(caminho, '{ quebrado')
+    assert.throws(() => gupy.lerCargos(), /cargos\.json não é um JSON válido/)
+    writeFileSync(caminho, JSON.stringify({ cargos: [] }))
+    assert.throws(() => gupy.lerCargos(), /precisa de "cargos"/)
+    writeFileSync(caminho, JSON.stringify({ cargos: [' Product Designer ', ''], fora: ['staff'] }))
+    assert.deepEqual(gupy.lerCargos(), { cargos: ['Product Designer'], fora: ['staff'] })
+  } finally {
+    rmSync(caminho, { force: true })
+  }
+})
+
+test('lerBloqueadas: arquivo quebrado para com mensagem clara em vez de seguir sem a lista', () => {
+  writeFileSync(join(PASTA, 'bloqueadas.json'), '[ quebrado')
+  assert.throws(() => gupy.lerBloqueadas(), /bloqueadas\.json não é um JSON válido/)
+  writeFileSync(join(PASTA, 'bloqueadas.json'), JSON.stringify({ empresa: 'acme' }))
+  assert.throws(() => gupy.lerBloqueadas(), /precisa ser uma lista/)
 })
 
 test('buscar pagina pela API, aplica o filtro e o limite', async () => {
@@ -126,10 +172,10 @@ test('buscar pagina pela API, aplica o filtro e o limite', async () => {
     pedidas.push(url)
     if (!url.includes('offset=0')) return { data: [] }
     if (url.includes('jobName=desenvolvedor'))
-      return { data: [item({ id: 1 }), item({ id: 2, careerPageName: 'Greenlegis' }), item({ id: 3, name: 'Desenvolvedor Node' })] }
+      return { data: [item({ id: 1 }), item({ id: 2, careerPageName: 'Atual Tech' }), item({ id: 3, name: 'Desenvolvedor Node' })] }
     return { data: [item({ id: 1 })] }
   }
-  const vagas = await gupy.buscar({ dias: 3, agora: AGORA, termos: ['desenvolvedor', 'python'], bloqueadas: [], buscarJson })
+  const vagas = await gupy.buscar({ dias: 3, agora: AGORA, termos: ['desenvolvedor', 'python'], bloqueadas: ['atualtech'], buscarJson })
   assert.deepEqual(vagas.map((v) => v.id).sort(), ['gupy:acme:1', 'gupy:acme:3'])
   assert.ok(pedidas.every((u) => u.includes('workplaceType=remote')))
   assert.equal((await gupy.buscar({ dias: 3, agora: AGORA, termos: ['desenvolvedor'], bloqueadas: [], buscarJson, limite: 1 })).length, 1)
@@ -298,29 +344,29 @@ test('enviar preenche, clica no final e registra a enviada', async () => {
   assert.equal(envios()['gupy:acme:9001'].estado, 'enviada')
 })
 
-test('enviar recusa a Greenlegis antes de abrir qualquer coisa', async () => {
-  for (const empresa of ['Greenlegis', 'Green Legis Tecnologia', 'GREENLÉGIS', 'green-legis']) {
+test('enviar recusa a empresa bloqueada antes de abrir qualquer coisa', async () => {
+  for (const empresa of ['Atualtech', 'Atual Tech Tecnologia', 'ATUAL TÉCH', 'atual-tech']) {
     const nav = navegadorFalso([telaFinal()])
-    const r = await gupy.enviar({ id: 'gupy:acme:1', empresa }, { perfil: {}, bloqueadas: [], navegador: nav })
+    const r = await gupy.enviar({ id: 'gupy:acme:1', empresa }, { perfil: {}, bloqueadas: ['atualtech'], navegador: nav })
     assert.equal(r.resultado, 'recusada', empresa)
     assert.match(r.detalhes.motivo, /bloqueada/)
     assert.deepEqual(nav.log.abertas, [])
   }
   // Pelo subdomínio, mesmo com o nome vazio.
-  const r = await gupy.enviar({ id: 'gupy:greenlegis:1' }, { perfil: {}, bloqueadas: [], navegador: navegadorFalso([telaFinal()]) })
+  const r = await gupy.enviar({ id: 'gupy:atualtech:1' }, { perfil: {}, bloqueadas: ['atualtech'], navegador: navegadorFalso([telaFinal()]) })
   assert.equal(r.resultado, 'recusada')
 })
 
-test('enviar recusa quando a página da vaga é da Greenlegis', async () => {
-  const nav = navegadorFalso([telaFinal()], { empresa: 'Green Legis' })
-  const r = await gupy.enviar({ id: 'gupy:acme:2' }, { perfil: {}, bloqueadas: [], navegador: nav })
+test('enviar recusa quando a página da vaga é de empresa bloqueada', async () => {
+  const nav = navegadorFalso([telaFinal()], { empresa: 'Atual Tech' })
+  const r = await gupy.enviar({ id: 'gupy:acme:2' }, { perfil: {}, bloqueadas: ['atualtech'], navegador: nav })
   assert.equal(r.resultado, 'recusada')
   assert.deepEqual(nav.log.cliques, [])
 })
 
 test('enviar confere a empresa na tela de novo antes do clique final', async () => {
-  const nav = navegadorFalso([telaFinal({ empresas: ['acme', 'GreenLégis Tecnologia S.A.'] })])
-  const r = await gupy.enviar(VAGA, { perfil: {}, bloqueadas: [], navegador: nav })
+  const nav = navegadorFalso([telaFinal({ empresas: ['acme', 'AtualTéch Tecnologia S.A.'] })])
+  const r = await gupy.enviar(VAGA, { perfil: {}, bloqueadas: ['atualtech'], navegador: nav })
   assert.equal(r.resultado, 'recusada')
   assert.match(r.detalhes.motivo, /antes do clique final/)
   assert.deepEqual(nav.log.cliques, [])
