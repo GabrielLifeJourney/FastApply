@@ -2,8 +2,8 @@
 
 **Approved**: 2026-12-14 - user: "aprovado"
 **Settled mid-build:** o contrato da #4 entrou na `main` depois da aprovação, com outro formato de erro e com Bearer. Formato: "Manter a RFC 9457". Sessão do portal: "Cookie HttpOnly (Recomendado)", com a parte de autenticação do contrato da #4 ajustada aqui; o formato de erro dele fica para o usuário combinar com o autor. "LEMBRANDO DE SER EM INGLES O CODIGO": AD-005, e as tabelas das doors 1 e 2 passam a `account` e `session`
-**Review:** pendente
-**Fix pass:** pendente
+**Review:** sent at 2904fc3
+**Fix pass:** done - `API_ENDERECO` e `DISCORD_SERVIDOR_ID` malformados param a subida junto com as outras variáveis, sem mostrar o valor
 **Break the plan:** round 1 - critical: 1 - bloqueio por IP servia para bloquear outras pessoas: pedido forjado deixa de contar e `API_PROXIES` é obrigatória em produção (22, 23). High: 7, todos aceitos - Discord de mentira só em endereço local (11); `pending` ausente definido (9); recusa decidida pelo `code` do Discord e com User-Agent (8, 10); um cookie por tentativa (6, 7); token não é revogado (5); prazo único de 8 s (10); portal e API no mesmo endereço (19)
 
 ## Problem

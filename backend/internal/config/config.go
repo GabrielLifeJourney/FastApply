@@ -63,6 +63,13 @@ func Carregar(buscar func(string) (string, bool)) (Config, error) {
 	reject := func(format string, args ...any) { erros = append(erros, fmt.Errorf(format, args...)) }
 
 	cfg.Endereco = obrigatoria(VarEndereco)
+	listen, port, err := net.SplitHostPort(cfg.Endereco)
+	if err == nil {
+		_, err = strconv.ParseUint(port, 10, 16)
+	}
+	if err != nil && cfg.Endereco != "" {
+		reject("a variável %s deve ter endereço e porta, como 127.0.0.1:8080", VarEndereco)
+	}
 	if nivel, _ := buscar(VarNivelLog); nivel != "" {
 		if err := cfg.NivelLog.UnmarshalText([]byte(nivel)); err != nil {
 			reject("a variável %s deve ser debug, info, warn ou error", VarNivelLog)
@@ -123,7 +130,7 @@ func Carregar(buscar func(string) (string, bool)) (Config, error) {
 		if environment != development {
 			reject("a variável %s só vale com %s=%s: com ela, qualquer pessoa entra", VarDiscordFake, VarEnvironment, development)
 		}
-		if listen, _, err := net.SplitHostPort(cfg.Endereco); err != nil || !IsLocalHost(listen) {
+		if !IsLocalHost(listen) {
 			reject("com %s=true, a variável %s deve usar localhost ou 127.0.0.1", VarDiscordFake, VarEndereco)
 		}
 		for name, value := range map[string]*url.URL{VarPublicURL: cfg.PublicURL, VarPortalURL: cfg.PortalURL} {
@@ -135,6 +142,9 @@ func Carregar(buscar func(string) (string, bool)) (Config, error) {
 		cfg.Discord.ClientID = obrigatoria(VarDiscordClientID)
 		cfg.Discord.ClientSecret = obrigatoria(VarDiscordClientSecret)
 		cfg.Discord.ServerID = obrigatoria(VarDiscordServerID)
+		if _, err := strconv.ParseUint(cfg.Discord.ServerID, 10, 64); err != nil && cfg.Discord.ServerID != "" {
+			reject("a variável %s deve ser o ID do servidor, só com números", VarDiscordServerID)
+		}
 	}
 	return cfg, errors.Join(erros...)
 }

@@ -103,6 +103,10 @@ func TestInvalidValuesAreRefusedWithoutBeingShown(t *testing.T) {
 		"portal URL with a path":     {developmentWith(map[string]string{VarPortalURL: "http://localhost/" + secret}), VarPortalURL},
 		"fake is not a boolean":      {developmentWith(map[string]string{VarDiscordFake: secret}), VarDiscordFake},
 		"proxies is not a number":    {productionWith(map[string]string{VarProxies: secret}), VarProxies},
+		"address without a port":     {productionWith(map[string]string{VarEndereco: secret}), VarEndereco},
+		"port is not a number":       {productionWith(map[string]string{VarEndereco: "127.0.0.1:" + secret}), VarEndereco},
+		"port out of range":          {productionWith(map[string]string{VarEndereco: ":70000"}), VarEndereco},
+		"server is not a number":     {productionWith(map[string]string{VarDiscordServerID: secret}), VarDiscordServerID},
 		"proxies is negative":        {productionWith(map[string]string{VarProxies: "-1"}), VarProxies},
 		"hosts differ":               {developmentWith(map[string]string{VarPortalURL: "http://127.0.0.1:5173"}), VarPortalURL},
 		"production without https": {productionWith(map[string]string{
@@ -122,6 +126,20 @@ func TestInvalidValuesAreRefusedWithoutBeingShown(t *testing.T) {
 				t.Errorf("the error shows the value: %v", err)
 			}
 		})
+	}
+}
+
+func TestEveryInvalidVariableIsNamedAtOnce(t *testing.T) {
+	_, err := Carregar(ambiente(productionWith(map[string]string{
+		VarEndereco: "x", VarEnvironment: "x", VarDiscordServerID: "x",
+	})))
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	for _, variable := range []string{VarEndereco, VarEnvironment, VarDiscordServerID} {
+		if !strings.Contains(err.Error(), variable) {
+			t.Errorf("the error does not name %s: %v", variable, err)
+		}
 	}
 }
 

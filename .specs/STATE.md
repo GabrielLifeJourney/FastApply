@@ -8,4 +8,4 @@
 | AD-002 | PostgreSQL com pgx e sqlc, sem ORM, e migrações no repositório | proposta da #13, confirmada pelo usuário; vale para a #6 e para a fila do robô | active | 2026-12-14 |
 | AD-003 | Erro da API é RFC 9457 (`application/problem+json`) com `codigo` estável em português | formato padrão, proposto na #13; o PR #23 propunha outro | active | 2026-12-14 |
 | AD-005 | Código novo em inglês, incluindo tabelas e colunas. Rotas, campos do JSON, variáveis de ambiente e mensagens para pessoas seguem em português | pedido do usuário sobre o código; o contrato público segue o que já está na `main` (`/v1/candidaturas`) | active | 2026-12-14 |
-| AD-004 | Commits locais e push na branch da feature, sem linha de co-author do Claude; quem abre o PR é o usuário | pedido do usuário | active | 2026-12-14 |
+| AD-004 | Commits locais e push na branch da feature, sem linha de co-author do Claude. Mensagem em inglês e no padrão Conventional Commits, como `feat: implement endpoint`. Quem abre o PR é o usuário | pedido do usuário | active | 2026-12-14 |
