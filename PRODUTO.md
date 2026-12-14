@@ -190,7 +190,7 @@ Preencham com o usuário do GitHub.
 
 | Squad | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
-| **IA** | [@lucasmarujo](https://github.com/lucasmarujo) | [@AmrmDev](https://github.com/AmrmDev) | _a definir_ | _a definir_ |
+| **IA** | [@lucasmarujo](https://github.com/lucasmarujo) | [@AmrmDev](https://github.com/AmrmDev) | [@hemkdev](https://github.com/hemkdev) | _a definir_ |
 | **Backend** | [@MauricioAraujo1](https://github.com/MauricioAraujo1) | [@LucasTrombiniBatista](https://github.com/LucasTrombiniBatista) (também ajuda no DevOps) | [@otaviosrb](https://github.com/otaviosrb) | _a definir_ |
 | **Frontend** | [@willradoux](https://github.com/willradoux) | _a definir_ | _a definir_ | _a definir_ |
 
@@ -327,6 +327,6 @@ Nada aqui está decidido. A recomendação é só um ponto de partida para a con
 
 | Assunto | 🟡 Recomendação | Quem decide |
 |---|---|---|
-| **Quem completa os squads** | 🟡 Começar pelo Backend, que destrava o portal e o robô. Faltam 2 pessoas em IA, 1 em Backend e 3 em Frontend | Os três squads |
+| **Quem completa os squads** | 🟡 Começar pelo Backend, que destrava o portal e o robô. Faltam 1 pessoa em IA, 1 em Backend e 3 em Frontend | Os três squads |
 | **Como achar o recrutador** | 🟡 Usar só o contato publicado na própria vaga ou no site da empresa. Nunca adivinhar e-mail | IA |
 | **De onde sai o e-mail** | 🟡 Da conta da própria pessoa, com a permissão dela: a resposta chega direto para ela | Backend, com o IA |
