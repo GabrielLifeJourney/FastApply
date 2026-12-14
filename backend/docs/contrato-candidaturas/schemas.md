@@ -217,7 +217,7 @@ Os códigos e respectivos status HTTP estão documentados em `erros.md`.
 
 ## 10. Propriedade da candidatura
 
-O proprietário da candidatura é identificado pelo Backend por meio do token de autenticação.
+O proprietário da candidatura é identificado pelo Backend por meio da sessão.
 
 O identificador do proprietário não faz parte dos 14 campos públicos de `Candidatura` nem deve ser enviado pelo Frontend.
 

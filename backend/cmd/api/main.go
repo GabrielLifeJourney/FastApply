@@ -13,7 +13,9 @@ import (
 
 	"github.com/joho/godotenv"
 
+	"github.com/lucasmarujo/FastApply/backend/internal/app"
 	"github.com/lucasmarujo/FastApply/backend/internal/config"
+	"github.com/lucasmarujo/FastApply/backend/internal/database"
 	"github.com/lucasmarujo/FastApply/backend/internal/servidor"
 )
 
@@ -39,9 +41,18 @@ func executar() error {
 	defer parar()
 	context.AfterFunc(ctx, parar)
 
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
 	ouvinte, err := new(net.ListenConfig).Listen(ctx, "tcp", cfg.Endereco)
 	if err != nil {
 		return fmt.Errorf("abrir a porta: %w", err)
 	}
-	return servidor.Executar(ctx, servidor.Novo(registro), ouvinte, registro)
+	if cfg.Discord.Fake {
+		registro.Warn("Discord de mentira ligado: use só para desenvolver")
+	}
+	return servidor.Executar(ctx, servidor.Novo(registro, app.Routes(cfg, pool, registro)...), ouvinte, registro)
 }

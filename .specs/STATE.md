@@ -1,0 +1,11 @@
+# Project state
+
+## Decisions
+
+| ID | Decision | Rationale | Status | Date |
+| --- | --- | --- | --- | --- |
+| AD-001 | A conta do FastApply entra só pelo Discord, e só quem é membro do servidor da Acelera Dev | alinhamento do time que não estava registrado; contraria a proposta de e-mail e senha da #13 | active | 2026-12-14 |
+| AD-002 | PostgreSQL com pgx e sqlc, sem ORM, e migrações no repositório | proposta da #13, confirmada pelo usuário; vale para a #6 e para a fila do robô | active | 2026-12-14 |
+| AD-003 | Erro da API é RFC 9457 (`application/problem+json`) com `codigo` estável em português | formato padrão, proposto na #13; o PR #23 propunha outro | active | 2026-12-14 |
+| AD-005 | Código novo e rotas em inglês, incluindo tabelas e colunas. Campos do JSON, variáveis de ambiente e mensagens para pessoas seguem em português | pedido do usuário, primeiro sobre o código e depois sobre as rotas; `/v1/candidaturas`, do contrato da #4, ainda está em português e depende do time | active | 2026-12-14 |
+| AD-004 | Commits locais e push na branch da feature, sem linha de co-author do Claude. Mensagem em inglês e no padrão Conventional Commits, como `feat: implement endpoint`. Quem abre o PR é o usuário | pedido do usuário | active | 2026-12-14 |

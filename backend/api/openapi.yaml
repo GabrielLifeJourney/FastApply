@@ -1,0 +1,334 @@
+openapi: 3.1.0
+info:
+  title: FastApply API
+  version: 1.0.0
+servers:
+  - url: /
+tags:
+  - name: Login
+  - name: Conta
+  - name: Serviço
+paths:
+  /healthz:
+    get:
+      tags: [Serviço]
+      operationId: healthz
+      summary: Diz se a API está no ar
+      responses:
+        '200':
+          description: No ar.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+  /openapi.yaml:
+    get:
+      tags: [Serviço]
+      operationId: verContrato
+      summary: Devolve este contrato
+      responses:
+        '200':
+          description: O contrato em OpenAPI 3.1.
+          content:
+            application/yaml:
+              schema:
+                type: string
+  /docs:
+    get:
+      tags: [Serviço]
+      operationId: verDocumentacao
+      summary: Abre esta página
+      responses:
+        '200':
+          description: O Swagger UI.
+          content:
+            text/html:
+              schema:
+                type: string
+  /v1/auth/discord:
+    get:
+      tags: [Login]
+      operationId: iniciarLogin
+      summary: Começa o login
+      description: Abra como página, e não com `fetch`. Redireciona para a autorização do Discord.
+      responses:
+        '302':
+          description: Vai para o Discord e grava o cookie desta tentativa, que vale 10 minutos.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+        '429':
+          $ref: '#/components/responses/MuitasTentativas'
+  /v1/auth/discord/callback:
+    get:
+      tags: [Login]
+      operationId: concluirLogin
+      summary: Recebe a volta do Discord
+      description: |
+        Quem chama é o Discord. Com a pessoa confirmada, cria a sessão de 7 dias e volta ao portal.
+
+        Sem sucesso, volta ao portal com `?erro_login=<código>`:
+
+        | Código | O que aconteceu |
+        | --- | --- |
+        | `pedido_invalido` | O login não começou neste navegador ou passou de 10 minutos |
+        | `cancelado` | A pessoa cancelou no Discord |
+        | `codigo_recusado` | O Discord recusou o código |
+        | `fora_da_comunidade` | A pessoa não é membro da Acelera Dev |
+        | `regras_pendentes` | A pessoa ainda não aceitou as regras do servidor |
+        | `discord_indisponivel` | O Discord não respondeu como esperado |
+        | `erro_interno` | A API falhou |
+      parameters:
+        - name: state
+          in: query
+          description: Liga a volta ao login que começou neste navegador.
+          schema:
+            type: string
+        - name: code
+          in: query
+          description: Código de uso único do Discord.
+          schema:
+            type: string
+        - name: error
+          in: query
+          description: Vem no lugar do `code` quando o Discord não autoriza.
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Volta ao portal, com o cookie da sessão ou com `erro_login`.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+        '429':
+          $ref: '#/components/responses/MuitasTentativas'
+  /v1/auth/logout:
+    post:
+      tags: [Login]
+      operationId: sair
+      summary: Encerra a sessão deste navegador
+      description: As outras sessões da pessoa continuam valendo.
+      security:
+        - sessao: []
+      responses:
+        '204':
+          description: Sessão encerrada e cookie apagado.
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/sessions:
+    get:
+      tags: [Conta]
+      operationId: listarSessoes
+      summary: Mostra onde a pessoa está logada
+      description: Só as sessões que ainda valem, da mais nova para a mais antiga.
+      security:
+        - sessao: []
+      responses:
+        '200':
+          description: As sessões da própria conta.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Sessao'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/sessions/{id}:
+    delete:
+      tags: [Conta]
+      operationId: encerrarSessao
+      summary: Encerra uma sessão da própria conta
+      description: O id de uma sessão de outra conta recebe a mesma resposta de um id que não existe.
+      security:
+        - sessao: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: O `id` que veio em `GET /v1/sessions`.
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Sessão encerrada.
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/NaoEncontrado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/account:
+    get:
+      tags: [Conta]
+      operationId: verConta
+      summary: Mostra a conta de quem está logado
+      security:
+        - sessao: []
+      responses:
+        '200':
+          description: A própria conta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conta'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+components:
+  securitySchemes:
+    sessao:
+      type: apiKey
+      in: cookie
+      name: __Host-fa_sessao
+      description: Gravado pelo login, `HttpOnly`. Sem HTTPS, o nome é `fa_sessao`.
+  headers:
+    Location:
+      description: Para onde o navegador vai.
+      required: true
+      schema:
+        type: string
+  schemas:
+    Conta:
+      type: object
+      additionalProperties: false
+      required: [id, usuario, nome, foto_url, criada_em]
+      properties:
+        id:
+          type: string
+          format: uuid
+        usuario:
+          type: string
+          description: Nome de usuário no Discord.
+          example: maria
+        nome:
+          type: string
+          description: Nome de exibição. Sem ele, é o nome de usuário.
+          example: Maria Silva
+        foto_url:
+          type: [string, 'null']
+          description: Nulo para quem não tem foto.
+        criada_em:
+          type: string
+          format: date-time
+    Sessao:
+      type: object
+      additionalProperties: false
+      required: [id, navegador, criada_em, expira_em, atual]
+      properties:
+        id:
+          type: string
+          format: uuid
+        navegador:
+          type: string
+          description: O `User-Agent` de quem entrou. Pode vir vazio.
+          example: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/145.0
+        criada_em:
+          type: string
+          format: date-time
+        expira_em:
+          type: string
+          format: date-time
+          description: 7 dias depois do login. Usar a sessão não aumenta o prazo.
+        atual:
+          type: boolean
+          description: Verdadeiro só na sessão que fez este pedido.
+    Problema:
+      type: object
+      description: Erro no formato da RFC 9457. Decida pelo `codigo`, porque os textos podem mudar.
+      additionalProperties: false
+      required: [type, title, status, detail, codigo]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+          description: Texto para mostrar à pessoa.
+        codigo:
+          type: string
+          enum: [sem_sessao, nao_encontrado, origem_recusada, muitas_tentativas, erro_interno]
+  responses:
+    SemSessao:
+      description: Sem sessão, ou com sessão vencida ou encerrada.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Unauthorized
+            status: 401
+            detail: Entre para continuar.
+            codigo: sem_sessao
+    MuitasTentativas:
+      description: Dez logins recusados deste IP em 15 minutos. Bloqueia novas tentativas por 15 minutos.
+      headers:
+        Retry-After:
+          description: Segundos até poder tentar de novo.
+          required: true
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Too Many Requests
+            status: 429
+            detail: Muitas tentativas de login. Espere alguns minutos e tente de novo.
+            codigo: muitas_tentativas
+    OrigemRecusada:
+      description: O navegador fez o pedido a partir de outro site.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Forbidden
+            status: 403
+            detail: Este pedido veio de um site que não é o FastApply.
+            codigo: origem_recusada
+    NaoEncontrado:
+      description: Não existe, ou é de outra conta.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            detail: Esta sessão não existe.
+            codigo: nao_encontrado
+    ErroInterno:
+      description: A API falhou.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Internal Server Error
+            status: 500
+            detail: Algo deu errado. Tente de novo em instantes.
+            codigo: erro_interno

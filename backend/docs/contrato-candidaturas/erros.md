@@ -51,12 +51,12 @@ Resposta:
 
 ### 401 — NAO_AUTENTICADO
 
-Utilizado quando o usuário não apresenta um token válido.
+Utilizado quando o usuário não tem uma sessão válida.
 
 Exemplos:
-- Token ausente.
-- Token inválido.
-- Token expirado.
+- Sessão ausente.
+- Sessão inválida ou encerrada.
+- Sessão vencida.
 
 Resposta:
 
