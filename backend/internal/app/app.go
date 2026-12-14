@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/lucasmarujo/FastApply/backend/internal/application"
 	"github.com/lucasmarujo/FastApply/backend/internal/auth"
 	"github.com/lucasmarujo/FastApply/backend/internal/config"
 	"github.com/lucasmarujo/FastApply/backend/internal/discord"
@@ -21,17 +22,23 @@ func Routes(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger) []servidor.
 	callbackURL := cfg.PublicURL.JoinPath(auth.CallbackPath)
 	if !cfg.Discord.Fake {
 		client := discord.NewClient(cfg.Discord.ClientID, cfg.Discord.ClientSecret, cfg.Discord.ServerID, callbackURL)
-		return append(auth.New(authConfig, client, pool, log).Routes(), docs.Routes()...)
+		return append(accountRoutes(authConfig, client, pool, log), docs.Routes()...)
 	}
 
 	fake := discord.NewFake(cfg.PublicURL, callbackURL)
 	pattern, page := fake.Page()
-	routes := auth.New(authConfig, fake, pool, log).Routes()
+	routes := accountRoutes(authConfig, fake, pool, log)
 	routes = append(routes, servidor.Route{Pattern: pattern, Handler: page})
 	for i := range routes {
 		routes[i].Handler = localOnly(routes[i].Handler)
 	}
 	return append(routes, docs.Routes()...)
+}
+
+// accountRoutes are the ones that log a person in or need them logged in.
+func accountRoutes(cfg auth.Config, provider auth.Provider, pool *pgxpool.Pool, log *slog.Logger) []servidor.Route {
+	login := auth.New(cfg, provider, pool, log)
+	return append(login.Routes(), application.New(pool, login.Protect, log).Routes()...)
 }
 
 // localOnly keeps a tunnel or a forwarded port from exposing the fake Discord, where anyone gets in.
