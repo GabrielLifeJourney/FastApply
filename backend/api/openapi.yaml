@@ -1,0 +1,183 @@
+openapi: 3.1.0
+info:
+  title: API do FastApply
+  version: 1.0.0
+  description: |
+    O login é pelo Discord, e só entra quem é membro do servidor da Acelera Dev.
+
+    Para testar aqui, abra [/v1/auth/discord](/v1/auth/discord) numa aba, entre e volte para esta página.
+    O navegador passa a enviar o cookie da sessão sozinho.
+servers:
+  - url: /
+tags:
+  - name: Login
+  - name: Conta
+  - name: Serviço
+paths:
+  /healthz:
+    get:
+      tags: [Serviço]
+      operationId: healthz
+      summary: Diz se a API está no ar
+      responses:
+        '200':
+          description: No ar.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+  /v1/auth/discord:
+    get:
+      tags: [Login]
+      operationId: iniciarLogin
+      summary: Começa o login
+      description: Abra como página, e não com `fetch`. Redireciona para a autorização do Discord.
+      responses:
+        '302':
+          description: Vai para o Discord e grava o cookie desta tentativa, que vale 10 minutos.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+  /v1/auth/discord/retorno:
+    get:
+      tags: [Login]
+      operationId: concluirLogin
+      summary: Recebe a volta do Discord
+      description: |
+        Quem chama é o Discord. Com a pessoa confirmada, cria a sessão de 7 dias e volta ao portal.
+
+        Sem sucesso, volta ao portal com `?erro_login=<código>`:
+
+        | Código | O que aconteceu |
+        | --- | --- |
+        | `pedido_invalido` | O login não começou neste navegador ou passou de 10 minutos |
+        | `cancelado` | A pessoa cancelou no Discord |
+        | `codigo_recusado` | O Discord recusou o código |
+        | `fora_da_comunidade` | A pessoa não é membro da Acelera Dev |
+        | `regras_pendentes` | A pessoa ainda não aceitou as regras do servidor |
+        | `discord_indisponivel` | O Discord não respondeu como esperado |
+        | `erro_interno` | A API falhou |
+      parameters:
+        - name: state
+          in: query
+          description: Liga a volta ao login que começou neste navegador.
+          schema:
+            type: string
+        - name: code
+          in: query
+          description: Código de uso único do Discord.
+          schema:
+            type: string
+        - name: error
+          in: query
+          description: Vem no lugar do `code` quando o Discord não autoriza.
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Volta ao portal, com o cookie da sessão ou com `erro_login`.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+  /v1/conta:
+    get:
+      tags: [Conta]
+      operationId: verConta
+      summary: Mostra a conta de quem está logado
+      security:
+        - sessao: []
+      responses:
+        '200':
+          description: A própria conta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conta'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+components:
+  securitySchemes:
+    sessao:
+      type: apiKey
+      in: cookie
+      name: __Host-fa_sessao
+      description: Gravado pelo login, `HttpOnly`. Sem HTTPS, o nome é `fa_sessao`.
+  headers:
+    Location:
+      description: Para onde o navegador vai.
+      required: true
+      schema:
+        type: string
+  schemas:
+    Conta:
+      type: object
+      additionalProperties: false
+      required: [id, usuario, nome, foto_url, criada_em]
+      properties:
+        id:
+          type: string
+          format: uuid
+        usuario:
+          type: string
+          description: Nome de usuário no Discord.
+          example: maria
+        nome:
+          type: string
+          description: Nome de exibição. Sem ele, é o nome de usuário.
+          example: Maria Silva
+        foto_url:
+          type: [string, 'null']
+          description: Nulo para quem não tem foto.
+        criada_em:
+          type: string
+          format: date-time
+    Problema:
+      type: object
+      description: Erro no formato da RFC 9457. Decida pelo `codigo`, porque os textos podem mudar.
+      additionalProperties: false
+      required: [type, title, status, detail, codigo]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+          description: Texto para mostrar à pessoa.
+        codigo:
+          type: string
+          enum: [sem_sessao, nao_encontrado, origem_recusada, muitas_tentativas, erro_interno]
+  responses:
+    SemSessao:
+      description: Sem sessão, ou com sessão vencida ou encerrada.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Unauthorized
+            status: 401
+            detail: Entre para continuar.
+            codigo: sem_sessao
+    ErroInterno:
+      description: A API falhou.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Internal Server Error
+            status: 500
+            detail: Algo deu errado. Tente de novo em instantes.
+            codigo: erro_interno

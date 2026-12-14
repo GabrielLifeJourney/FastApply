@@ -18,9 +18,18 @@ const (
 	tempoEncerramento = 20 * time.Second
 )
 
-func Novo(registro *slog.Logger) *http.Server {
+// Route is an endpoint another package serves. Pattern follows http.ServeMux.
+type Route struct {
+	Pattern string
+	Handler http.Handler
+}
+
+func Novo(registro *slog.Logger, routes ...Route) *http.Server {
 	rotas := http.NewServeMux()
 	rotas.HandleFunc("GET /healthz", saude)
+	for _, route := range routes {
+		rotas.Handle(route.Pattern, route.Handler)
+	}
 
 	return &http.Server{
 		Handler:           registrarPedidos(registro, rotas),

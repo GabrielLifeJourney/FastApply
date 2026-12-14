@@ -4,30 +4,133 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/url"
+	"strconv"
 )
 
 const (
 	VarEndereco = "API_ENDERECO"
 	VarNivelLog = "API_NIVEL_LOG"
+
+	VarEnvironment         = "API_AMBIENTE"
+	VarPublicURL           = "API_URL_PUBLICA"
+	VarPortalURL           = "PORTAL_URL"
+	VarDatabaseURL         = "BANCO_URL"
+	VarDiscordClientID     = "DISCORD_CLIENT_ID"
+	VarDiscordClientSecret = "DISCORD_CLIENT_SECRET"
+	VarDiscordServerID     = "DISCORD_SERVIDOR_ID"
+	VarDiscordFake         = "DISCORD_FALSO"
+)
+
+const (
+	development = "desenvolvimento"
+	production  = "producao"
 )
 
 type Config struct {
 	Endereco string
 	NivelLog slog.Level
+
+	// PublicURL is the API address as the browser sees it, not the one it listens on.
+	PublicURL   *url.URL
+	PortalURL   *url.URL
+	DatabaseURL string
+	Discord     Discord
+}
+
+type Discord struct {
+	Fake         bool
+	ClientID     string
+	ClientSecret string
+	ServerID     string
 }
 
 func Carregar(buscar func(string) (string, bool)) (Config, error) {
 	var cfg Config
 	var erros []error
 
-	cfg.Endereco, _ = buscar(VarEndereco)
-	if cfg.Endereco == "" {
-		erros = append(erros, fmt.Errorf("falta a variável obrigatória %s", VarEndereco))
+	obrigatoria := func(nome string) string {
+		valor, _ := buscar(nome)
+		if valor == "" {
+			erros = append(erros, fmt.Errorf("falta a variável obrigatória %s", nome))
+		}
+		return valor
 	}
+	reject := func(format string, args ...any) { erros = append(erros, fmt.Errorf(format, args...)) }
+
+	cfg.Endereco = obrigatoria(VarEndereco)
 	if nivel, _ := buscar(VarNivelLog); nivel != "" {
 		if err := cfg.NivelLog.UnmarshalText([]byte(nivel)); err != nil {
-			erros = append(erros, fmt.Errorf("a variável %s deve ser debug, info, warn ou error", VarNivelLog))
+			reject("a variável %s deve ser debug, info, warn ou error", VarNivelLog)
 		}
 	}
+
+	environment, _ := buscar(VarEnvironment)
+	if environment == "" {
+		environment = production
+	}
+	if environment != development && environment != production {
+		reject("a variável %s deve ser %s ou %s", VarEnvironment, development, production)
+	}
+
+	address := func(name string) *url.URL {
+		raw := obrigatoria(name)
+		if raw == "" {
+			return nil
+		}
+		parsed, err := url.Parse(raw)
+		if err != nil || !isOrigin(parsed) {
+			reject("a variável %s deve ser um endereço como https://exemplo.com, sem caminho", name)
+			return nil
+		}
+		return parsed
+	}
+	cfg.PublicURL, cfg.PortalURL = address(VarPublicURL), address(VarPortalURL)
+	if cfg.PublicURL != nil && cfg.PortalURL != nil {
+		switch {
+		case cfg.PublicURL.Hostname() != cfg.PortalURL.Hostname():
+			reject("as variáveis %s e %s devem ter o mesmo nome de host: o cookie da sessão não passa de um para o outro", VarPublicURL, VarPortalURL)
+		case environment == production && (cfg.PublicURL.Scheme != "https" || cfg.PublicURL.Scheme != cfg.PortalURL.Scheme || cfg.PublicURL.Host != cfg.PortalURL.Host):
+			reject("em %s, as variáveis %s e %s devem ser o mesmo endereço https", production, VarPublicURL, VarPortalURL)
+		}
+	}
+
+	cfg.DatabaseURL = obrigatoria(VarDatabaseURL)
+
+	if fake, _ := buscar(VarDiscordFake); fake != "" {
+		on, err := strconv.ParseBool(fake)
+		if err != nil {
+			reject("a variável %s deve ser true ou false", VarDiscordFake)
+		}
+		cfg.Discord.Fake = on
+	}
+	if cfg.Discord.Fake {
+		if environment != development {
+			reject("a variável %s só vale com %s=%s: com ela, qualquer pessoa entra", VarDiscordFake, VarEnvironment, development)
+		}
+		if listen, _, err := net.SplitHostPort(cfg.Endereco); err != nil || !IsLocalHost(listen) {
+			reject("com %s=true, a variável %s deve usar localhost ou 127.0.0.1", VarDiscordFake, VarEndereco)
+		}
+		for name, value := range map[string]*url.URL{VarPublicURL: cfg.PublicURL, VarPortalURL: cfg.PortalURL} {
+			if value != nil && !IsLocalHost(value.Hostname()) {
+				reject("com %s=true, a variável %s deve usar localhost ou 127.0.0.1", VarDiscordFake, name)
+			}
+		}
+	} else {
+		cfg.Discord.ClientID = obrigatoria(VarDiscordClientID)
+		cfg.Discord.ClientSecret = obrigatoria(VarDiscordClientSecret)
+		cfg.Discord.ServerID = obrigatoria(VarDiscordServerID)
+	}
 	return cfg, errors.Join(erros...)
+}
+
+// IsLocalHost reports whether the host only reaches this machine.
+func IsLocalHost(host string) bool {
+	return host == "localhost" || host == "127.0.0.1"
+}
+
+func isOrigin(u *url.URL) bool {
+	return (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && u.User == nil &&
+		(u.Path == "" || u.Path == "/") && u.RawQuery == "" && u.Fragment == ""
 }
