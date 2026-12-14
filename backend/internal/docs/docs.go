@@ -4,6 +4,7 @@ package docs
 import (
 	"net/http"
 
+	"github.com/swaggest/swgui"
 	"github.com/swaggest/swgui/v5emb"
 
 	"github.com/lucasmarujo/FastApply/backend/api"
@@ -18,7 +19,12 @@ const (
 )
 
 func Routes() []servidor.Route {
-	ui := v5emb.New("API do FastApply", specPath, uiPath)
+	ui := v5emb.NewHandlerWithConfig(swgui.Config{
+		Title:       "API do FastApply",
+		SwaggerJSON: specPath,
+		BasePath:    uiPath,
+		ShowTopBar:  true,
+	})
 	page := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", policy)
 		ui.ServeHTTP(w, r)
