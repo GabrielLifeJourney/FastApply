@@ -1,4 +1,5 @@
 verified_sha: 2904fc342cd63385c087415cd2bc454933b0414b
+fix_pass_sha: a122770b4a2b2f0c43b6874e3cbb4768b760eb51
 
 # Review: Login com Discord (#5)
 
