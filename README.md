@@ -87,11 +87,14 @@ Ele precisa de mais coisas instaladas: navegador, compilador de LaTeX e um agent
 
 O trabalho é dividido em 3 squads de 4 pessoas. As tarefas são [issues](https://github.com/lucasmarujo/FastApply/issues), acompanhadas no [quadro kanban](https://github.com/users/lucasmarujo/projects/3).
 
-| Squad | Label | Cuida de |
+Use o mesmo nome na label da issue e no campo **Squad** do Project. No início do título, coloque o nome entre colchetes. Devops identifica trabalho compartilhado pelos três squads.
+
+| Início do título | Label e Squad | Cuida de |
 |---|---|---|
-| **IA** | `squad: IA` | Vagas, currículo, robô e Mentor |
-| **Backend** | `squad: backend` | API, dados e MCP |
-| **Frontend** | `squad: frontend` | Portal |
+| `[IA]` | `IA` | Vagas, currículo, robô e Mentor |
+| `[Backend]` | `Backend` | API, dados e MCP |
+| `[Frontend]` | `Frontend` | Portal |
+| `[Devops]` | `Devops` | Infraestrutura, CI e decisões gerais do projeto |
 
 1. Pegue uma issue do seu squad e coloque seu nome nela.
 2. Faça a mudança e rode as [verificações](#verificações) na pasta em que mexeu.

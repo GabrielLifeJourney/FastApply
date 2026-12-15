@@ -1,11 +1,12 @@
 name: Tarefa
 description: Card de trabalho com contexto, escopo e critérios de aceite
-title: "[Área] Verbo + resultado"
+title: "[Squad] Verbo + resultado"
 body:
   - type: markdown
     attributes:
       value: |
-        Depois de criar, coloque a label do squad (`squad: IA`, `squad: backend` ou `squad: frontend`).
+        Troque `[Squad]` por `[IA]` para o robô, `[Frontend]` para o portal, `[Backend]` para a API ou `[Devops]` para tarefas gerais do projeto.
+        Use o mesmo nome sem colchetes no campo Squad, na label da issue e no Project.
         **Não cole dados pessoais, senhas ou tokens:** este repositório é público.
   - type: dropdown
     id: squad
@@ -15,6 +16,7 @@ body:
         - IA
         - Backend
         - Frontend
+        - Devops
     validations:
       required: true
   - type: dropdown
