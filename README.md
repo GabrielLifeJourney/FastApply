@@ -12,6 +12,10 @@
 <img src="https://img.shields.io/badge/LaTeX-111111?style=flat-square&logo=latex&logoColor=00A9D5" alt="LaTeX" />
 <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-FFCE00?style=flat-square&labelColor=111111" alt="Licença MIT" /></a>
 
+[![Backend](https://github.com/lucasmarujo/FastApply/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/lucasmarujo/FastApply/actions/workflows/backend.yml)
+[![Portal](https://github.com/lucasmarujo/FastApply/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/lucasmarujo/FastApply/actions/workflows/frontend.yml)
+[![Robô](https://github.com/lucasmarujo/FastApply/actions/workflows/robo.yml/badge.svg?branch=main)](https://github.com/lucasmarujo/FastApply/actions/workflows/robo.yml)
+
 **[O produto e os times](PRODUTO.md)** · **[Como rodar](#como-rodar)** · **[Como contribuir](#como-contribuir)** · **[Issues](https://github.com/lucasmarujo/FastApply/issues)**
 
 </div>
@@ -95,7 +99,9 @@ O trabalho é dividido em 3 squads de 4 pessoas. As tarefas são [issues](https:
 
 ### Verificações
 
-Os comandos são os mesmos em `frontend/` e em `apply_automation/`. Os da API estão em [`backend/README.md`](backend/README.md#verificações). Rode `npm install` na pasta antes da primeira vez.
+Em cada PR e push na `main`, o GitHub verifica os projetos cujas pastas ou workflows mudaram. Alterar `biome.jsonc` aciona o portal e o robô. Para reproduzir a CI, use Node 26, rode `npm ci` na pasta do projeto e execute os comandos de verificação abaixo. No portal, termine com `npm run build`. Os testes do robô usam simulações e dispensam credenciais e dados pessoais.
+
+Os comandos são os mesmos em `frontend/` e em `apply_automation/`. Os da API estão em [`backend/README.md`](backend/README.md#verificações).
 
 | Comando | Faz |
 |---|---|
