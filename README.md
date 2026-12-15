@@ -87,7 +87,7 @@ Ele precisa de mais coisas instaladas: navegador, compilador de LaTeX e um agent
 
 O trabalho é dividido em 3 squads de 4 pessoas. As tarefas são [issues](https://github.com/lucasmarujo/FastApply/issues), acompanhadas no [quadro kanban](https://github.com/users/lucasmarujo/projects/3).
 
-Use o mesmo nome na label da issue e no campo **Squad** do Project. No início do título, coloque o nome entre colchetes. Devops identifica trabalho compartilhado pelos três squads.
+Toda pessoa ou agente que criar uma issue deve seguir o [padrão oficial dos cards](docs/cards.md). Use o mesmo nome na label e no campo **Squad** do Project. No início do título, coloque o nome entre colchetes.
 
 | Início do título | Label e Squad | Cuida de |
 |---|---|---|

@@ -5,6 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
+        Siga o [padrão oficial dos cards](https://github.com/lucasmarujo/FastApply/blob/main/docs/cards.md) em toda issue do FastApply.
         Troque `[Squad]` por `[IA]` para o robô, `[Frontend]` para o portal, `[Backend]` para a API ou `[Devops]` para tarefas gerais do projeto.
         Use o mesmo nome sem colchetes no campo Squad, na label da issue e no Project.
         **Não cole dados pessoais, senhas ou tokens:** este repositório é público.

@@ -234,7 +234,7 @@ flowchart LR
 
 ### Modelo do card
 
-Ao [abrir uma issue](https://github.com/lucasmarujo/FastApply/issues/new/choose), escolha **Tarefa**. O formulário já vem com estes campos:
+O [padrão oficial dos cards](docs/cards.md) é obrigatório para pessoas, agentes e automações. Ao [abrir uma issue](https://github.com/lucasmarujo/FastApply/issues/new/choose), escolha **Tarefa**. O formulário já vem com estes campos:
 
 | Campo | O que responde |
 |---|---|
