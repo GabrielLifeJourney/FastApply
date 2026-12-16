@@ -22,6 +22,9 @@ const (
 	VarDiscordClientSecret = "DISCORD_CLIENT_SECRET"
 	VarDiscordServerID     = "DISCORD_SERVIDOR_ID"
 	VarDiscordFake         = "DISCORD_FALSO"
+	// VarInContainer lets the fake Discord listen on every address of a container,
+	// whose ports Docker Compose publishes only on 127.0.0.1.
+	VarInContainer = "API_EM_CONTAINER"
 )
 
 const (
@@ -126,11 +129,19 @@ func Carregar(buscar func(string) (string, bool)) (Config, error) {
 		}
 		cfg.Discord.Fake = on
 	}
+	inContainer := false
+	if raw, _ := buscar(VarInContainer); raw != "" {
+		on, err := strconv.ParseBool(raw)
+		if err != nil {
+			reject("a variável %s deve ser true ou false", VarInContainer)
+		}
+		inContainer = on
+	}
 	if cfg.Discord.Fake {
 		if environment != development {
 			reject("a variável %s só vale com %s=%s: com ela, qualquer pessoa entra", VarDiscordFake, VarEnvironment, development)
 		}
-		if !IsLocalHost(listen) {
+		if !IsLocalHost(listen) && (!inContainer || listen != "0.0.0.0") {
 			reject("com %s=true, a variável %s deve usar localhost ou 127.0.0.1", VarDiscordFake, VarEndereco)
 		}
 		for name, value := range map[string]*url.URL{VarPublicURL: cfg.PublicURL, VarPortalURL: cfg.PortalURL} {
