@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	interviews "github.com/lucasmarujo/FastApply/backend/internal/interview"
 )
 
 func period(since, until int64) string {
@@ -80,6 +82,24 @@ func compare(a, b string) int {
 		return 1
 	}
 	return 0
+}
+
+func TestPeriodPageAgreesWithItsTotalWhileOthersWrite(t *testing.T) {
+	maria := newAPI(t).login(t, "maria")
+	acme := maria.apply("Acme")
+	first := maria.schedule(acme.ID, at(2026, time.December, 20, 9, 0), 45)
+	var written []interview
+	interviews.WriteAfterCount(t, func() {
+		if len(written) == 0 {
+			written = append(written, maria.schedule(acme.ID, at(2026, time.December, 20, 15, 0), 45))
+		}
+	})
+
+	listed := maria.inPeriod(period(day(20)))
+	if !slices.Equal(ids(listed.Items), ids([]interview{first})) || listed.Count != 1 || listed.Total != 1 || listed.TotalPages != 1 {
+		t.Errorf("listed %v with total %d, want only the interview that was there when the reading began", ids(listed.Items), listed.Total)
+	}
+	maria.wantInPeriod(period(day(20)), first, written[0])
 }
 
 func TestPeriodPages(t *testing.T) {

@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/lucasmarujo/FastApply/backend/internal/database/queries"
 	"github.com/lucasmarujo/FastApply/backend/internal/problem"
 	"github.com/lucasmarujo/FastApply/backend/internal/request"
@@ -20,6 +22,9 @@ var (
 	earliestInstant = time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC).UnixMilli()
 	latestInstant   = time.Date(9999, time.December, 31, 23, 59, 59, 999e6, time.UTC).UnixMilli()
 )
+
+// afterCount runs between the two reads of a period. It does nothing, except in a test that writes there.
+var afterCount = func() {}
 
 // instant reads a period's end, refusing one PostgreSQL cannot hold.
 func instant(query *request.Query, name string) (int64, bool) {
@@ -56,25 +61,36 @@ func (i *Interviews) inPeriod(w http.ResponseWriter, r *http.Request, accountID 
 
 	ctx := r.Context()
 	earliest := time.UnixMilli(since).Add(-maxMinutes * time.Minute)
-	total, err := i.queries.CountInterviewsInPeriod(ctx, queries.CountInterviewsInPeriodParams{
-		AccountID:        accountID,
-		Until:            time.UnixMilli(until),
-		EarliestStart:    earliest,
-		Since:            time.UnixMilli(since),
-		IncludeCancelled: includeCancelled,
-	})
-	if err != nil {
-		i.fail(w, r, err)
-		return
-	}
-	rows, err := i.queries.ListInterviewsInPeriod(ctx, queries.ListInterviewsInPeriodParams{
-		AccountID:        accountID,
-		Until:            time.UnixMilli(until),
-		EarliestStart:    earliest,
-		Since:            time.UnixMilli(since),
-		IncludeCancelled: includeCancelled,
-		Skipped:          int32((page - 1) * limit),
-		PageSize:         int32(limit),
+	var (
+		total int64
+		rows  []queries.ListInterviewsInPeriodRow
+	)
+	// Both reads see the same moment of the database, so the page always agrees with the total.
+	sameMoment := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	err := pgx.BeginTxFunc(ctx, i.pool, sameMoment, func(tx pgx.Tx) error {
+		q := i.queries.WithTx(tx)
+		var err error
+		total, err = q.CountInterviewsInPeriod(ctx, queries.CountInterviewsInPeriodParams{
+			AccountID:        accountID,
+			Until:            time.UnixMilli(until),
+			EarliestStart:    earliest,
+			Since:            time.UnixMilli(since),
+			IncludeCancelled: includeCancelled,
+		})
+		if err != nil {
+			return err
+		}
+		afterCount()
+		rows, err = q.ListInterviewsInPeriod(ctx, queries.ListInterviewsInPeriodParams{
+			AccountID:        accountID,
+			Until:            time.UnixMilli(until),
+			EarliestStart:    earliest,
+			Since:            time.UnixMilli(since),
+			IncludeCancelled: includeCancelled,
+			Skipped:          int32((page - 1) * limit),
+			PageSize:         int32(limit),
+		})
+		return err
 	})
 	if err != nil {
 		i.fail(w, r, err)
