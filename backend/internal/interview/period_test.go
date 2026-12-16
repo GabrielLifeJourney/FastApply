@@ -126,6 +126,11 @@ func TestWrongPeriodsAreRefused(t *testing.T) {
 		period(since, since):     {"ate"},
 		period(since, since-1):   {"ate"},
 		period(since, days(367)): {"ate"},
+		// The difference of these two overflows a Duration into a few milliseconds.
+		period(946778400000, 19393522473710):              {"ate"},
+		period(9000000000000000000, 9000000000003600000):  {"de", "ate"},
+		period(-9000000000000000, -8999999996400000):      {"de", "ate"},
+		period(-9223372036854775808, 9223372036854775807): {"de", "ate"},
 		"?de=ontem&ate=" + strconv.FormatInt(since, 10):   {"de"},
 		"?de=" + strconv.FormatInt(since, 10):             {"ate"},
 		period(since, days(1)) + "&limite=101":            {"limite"},

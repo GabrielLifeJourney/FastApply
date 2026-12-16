@@ -3,7 +3,7 @@
 **Approved**: 2026-12-16 - user: "aprovado"
 **Settled mid-build:** none
 **Review:** sent at 6d6383d
-**Fix pass:** pendente
+**Fix pass:** done - `de` and `ate` outside the years 1 to 9999 are refused with 400, and the period's length is compared in milliseconds, so a difference that overflowed a Duration no longer passes as a short period (findings 1 and 2); the probes became cases in `TestWrongPeriodsAreRefused`
 **Break the plan:** round 1 - critical: 0 - nada a mudar. High: 3. (1) a consulta por período leria todas as entrevistas anteriores da conta, e o teste do `EXPLAIN` passaria: a busca começa em `de` menos 480 minutos, o índice inclui `minutes` e `cancelled`, e o teste conta as linhas lidas (14, door 1). (2) repetir a criação depois de remarcar daria 409: a repetição é comparada com o pedido original guardado em `request_hash` (3, door 1). (3) guardar o instante não protege de uma mudança na regra do fuso antes da entrevista: perguntado (Q8), vale o instante, e o motivo da door 2 foi corrigido
 
 ## Problem

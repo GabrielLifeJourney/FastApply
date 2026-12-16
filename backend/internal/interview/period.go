@@ -12,20 +12,37 @@ import (
 const (
 	defaultLimit = 100
 	longestDays  = 366
+	dayMillis    = int64(24 * time.Hour / time.Millisecond)
 )
+
+// The instants of a period fit in PostgreSQL, and their difference fits in an int64.
+var (
+	earliestInstant = time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC).UnixMilli()
+	latestInstant   = time.Date(9999, time.December, 31, 23, 59, 59, 999e6, time.UTC).UnixMilli()
+)
+
+// instant reads a period's end, refusing one PostgreSQL cannot hold.
+func instant(query *request.Query, name string) (int64, bool) {
+	value, ok := query.Millis(name)
+	if ok && (value < earliestInstant || value > latestInstant) {
+		query.Wrong = append(query.Wrong, problem.Field{Name: name, Message: "Envie um instante entre os anos 1 e 9999."})
+		return 0, false
+	}
+	return value, ok
+}
 
 func (i *Interviews) inPeriod(w http.ResponseWriter, r *http.Request, accountID string) {
 	query, ok := request.ParseQuery(w, r)
 	if !ok {
 		return
 	}
-	since, sinceOK := query.Millis("de")
-	until, untilOK := query.Millis("ate")
+	since, sinceOK := instant(query, "de")
+	until, untilOK := instant(query, "ate")
 	if sinceOK && untilOK {
-		switch length := time.Duration(until-since) * time.Millisecond; {
+		switch length := until - since; {
 		case length <= 0:
 			query.Wrong = append(query.Wrong, problem.Field{Name: "ate", Message: "Use um instante depois de de."})
-		case length > longestDays*24*time.Hour:
+		case length > longestDays*dayMillis:
 			query.Wrong = append(query.Wrong, problem.Field{Name: "ate", Message: "O período vai até 366 dias."})
 		}
 	}
