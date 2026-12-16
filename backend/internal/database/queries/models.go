@@ -38,6 +38,20 @@ type ApplicationStage struct {
 	EnteredAt     time.Time
 }
 
+type Interview struct {
+	ID             string
+	AccountID      string
+	ApplicationID  string
+	IdempotencyKey string
+	RequestHash    []byte
+	Title          string
+	StartsAt       time.Time
+	Minutes        int32
+	TimeZone       string
+	Cancelled      bool
+	UpdatedAt      time.Time
+}
+
 type Session struct {
 	ID        string
 	AccountID string
