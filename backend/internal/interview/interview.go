@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/lucasmarujo/FastApply/backend/internal/database/queries"
@@ -18,7 +19,12 @@ import (
 	"github.com/lucasmarujo/FastApply/backend/internal/servidor"
 )
 
-const path = "/v1/interviews"
+const (
+	path = "/v1/interviews"
+	// applicationKey is the name PostgreSQL gave the link from an interview to its application.
+	applicationKey      = "interview_application_id_account_id_fkey"
+	foreignKeyViolation = "23503"
+)
 
 var (
 	errNotFound            = request.Refusal{Status: http.StatusNotFound, Code: problem.NotFound, Detail: "Esta entrevista não existe."}
@@ -178,9 +184,13 @@ func (i *Interviews) save(ctx context.Context, accountID, key string, input newI
 			TimeZone:       input.timeZone,
 			UpdatedAt:      request.Now(),
 		})
+		var failure *pgconn.PgError
 		switch {
 		case err == nil:
 			created = true
+		// The application was deleted after OwnsApplication found it.
+		case errors.As(err, &failure) && failure.Code == foreignKeyViolation && failure.ConstraintName == applicationKey:
+			return errUnknownApplication
 		case errors.Is(err, pgx.ErrNoRows):
 			first, err := q.FindInterviewByKey(ctx, queries.FindInterviewByKeyParams{AccountID: accountID, IdempotencyKey: key})
 			if err != nil {

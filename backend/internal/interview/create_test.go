@@ -185,6 +185,20 @@ func TestWrongFieldsAreNamedAndNothingIsSaved(t *testing.T) {
 	}
 }
 
+func TestApplicationDeletedWhileSchedulingIsNamed(t *testing.T) {
+	api := newAPI(t)
+	maria := api.login(t, "maria")
+	acme := maria.apply("Acme")
+	// The trigger deletes the application after the API found it and before the interview is saved.
+	api.exec(t, `CREATE FUNCTION delete_application() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN DELETE FROM application WHERE id = NEW.application_id; RETURN NEW; END $$`)
+	api.exec(t, "CREATE TRIGGER delete_application BEFORE INSERT ON interview FOR EACH ROW EXECUTE FUNCTION delete_application()")
+
+	response := maria.post(fields(acme.ID, at(2026, time.December, 20, 15, 0), 45), newKey())
+	wantProblem(t, response, http.StatusUnprocessableEntity, "validacao_falhou", "candidaturaId")
+	api.wantStored(t, 0)
+}
+
 func TestUnreadableRequestsSaveNothing(t *testing.T) {
 	api := newAPI(t)
 	maria := api.login(t, "maria")
