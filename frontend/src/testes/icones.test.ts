@@ -11,7 +11,7 @@ describe('ícones do site', () => {
   it('o logo usa o azul e o amarelo da paleta', () => {
     const logo = readFileSync(join(PUBLICO, 'assets', 'logo.svg'), 'utf8')
     const paleta = readFileSync('src/index.css', 'utf8')
-    for (const cor of ['marca', 'sol']) expect(logo).toContain(`fill="${new RegExp(`--${cor}: (#\\w+)`).exec(paleta)?.[1]}"`)
+    for (const cor of ['marca-ciano', 'marca-amarelo']) expect(logo).toContain(`fill="${new RegExp(`--${cor}: (#\\w+)`).exec(paleta)?.[1]}"`)
   })
 
   it('a página aponta para arquivos que existem', () => {
