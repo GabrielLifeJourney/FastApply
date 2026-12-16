@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { domMax, LazyMotion } from 'motion/react'
 import { Barra } from '@/componentes/Barra'
@@ -23,41 +23,46 @@ beforeEach(() => {
 })
 
 describe('barra lateral', () => {
-  it('recolhe, expande e lembra da escolha', async () => {
+  it('marca a tela atual e mostra quantas vagas esperam na fila', () => {
     montar()
-    await userEvent.click(screen.getByRole('button', { name: 'Recolher menu' }))
-    expect(screen.getByRole('button', { name: 'Expandir menu' })).toHaveAttribute('aria-expanded', 'false')
-    expect(salvo().recolhida).toBe(true)
-    await userEvent.click(screen.getByRole('button', { name: 'Expandir menu' }))
-    expect(salvo().recolhida).toBe(false)
+    const [lateral] = screen.getAllByRole('navigation', { name: 'Principal' })
+    expect(within(lateral).getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page')
+    expect(within(lateral).getByRole('link', { name: /Agenda/ })).not.toHaveAttribute('aria-current')
+    const fila = useLoja.getState().fila.length
+    expect(within(lateral).getByRole('link', { name: `Fila do robô, ${fila} vagas esperando` })).toBeInTheDocument()
   })
-  it('só mostra o nome da tela na dica quando está recolhida', async () => {
-    montar()
-    const agenda = screen.getByRole('link', { name: 'Agenda' })
-    await userEvent.hover(agenda)
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
-    await userEvent.unhover(agenda)
-    fireEvent.click(screen.getByRole('button', { name: 'Recolher menu' }))
-    await userEvent.hover(agenda)
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Agenda')
-    await userEvent.unhover(agenda)
-    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument())
+  it('no mobile, as telas sem aba marcam o Perfil', () => {
+    render(
+      <LazyMotion features={domMax} strict>
+        <Barra rota="mentor" />
+      </LazyMotion>,
+    )
+    const abas = screen.getByRole('navigation', { name: 'Abas' })
+    expect(within(abas).getByRole('link', { name: 'Perfil' })).toHaveAttribute('aria-current', 'page')
   })
-  it('a dica do usuário mostra nome, cargo e nota', async () => {
+  it('o menu da conta leva ao perfil e fecha com Esc', async () => {
     montar()
-    const { nome, cargo } = useLoja.getState().perfil
-    await userEvent.hover(screen.getByRole('link', { name: `${nome}, abrir perfil` }))
-    const dica = within(screen.getByRole('tooltip'))
-    expect(dica.getByText(nome)).toBeInTheDocument()
-    expect(dica.getByText(cargo)).toBeInTheDocument()
-    expect(dica.getByText('Nota de ATS')).toBeInTheDocument()
+    const { nome } = useLoja.getState().perfil
+    const gatilho = screen.getByRole('button', { name: `${nome}, abrir menu da conta` })
+    await userEvent.click(gatilho)
+    expect(gatilho).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+    expect(gatilho).toHaveFocus()
+    await userEvent.click(gatilho)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Ver perfil' }))
+    expect(location.hash).toBe('#perfil')
   })
-  it('troca o tema partindo do sistema e guarda', async () => {
+  it('troca o tema pelo menu da conta e guarda', async () => {
     montar()
-    await userEvent.click(screen.getByRole('button', { name: 'Usar tema claro' }))
+    const { nome } = useLoja.getState().perfil
+    const gatilho = screen.getByRole('button', { name: `${nome}, abrir menu da conta` })
+    await userEvent.click(gatilho)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Usar tema claro' }))
     expect(document.documentElement.dataset.theme).toBe('light')
     expect(salvo().tema).toBe('light')
-    await userEvent.click(screen.getByRole('button', { name: 'Usar tema escuro' }))
+    await userEvent.click(gatilho)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Usar tema escuro' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
   it('ignora preferência estragada no navegador', async () => {

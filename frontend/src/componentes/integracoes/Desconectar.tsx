@@ -1,24 +1,31 @@
-import { useState } from 'react'
-import { SpringButton } from '../fluid/spring-button/SpringButton'
+import { useEffect, useRef, useState } from 'react'
+import { cn } from '@/lib/cn'
 
-export function Desconectar({ aviso, onConfirmar }: { aviso: string; onConfirmar(): void }) {
+const BOTAO = 'h-11 rounded-full px-[22px] texto-rotulo transition-transform active:scale-95'
+
+/** Desconectar pede certeza antes (D04): explica o que acontece e deixa o "Deixar ligado" com o foco. */
+export function Desconectar({ aviso, onConfirmar, className }: { aviso: string; onConfirmar(): void; className?: string }) {
   const [certeza, setCerteza] = useState(false)
+  const ficar = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (certeza) ficar.current?.focus()
+  }, [certeza])
   if (!certeza)
     return (
-      <button type="button" onClick={() => setCerteza(true)} className="min-h-11 self-start text-sm font-semibold text-brasa underline underline-offset-4">
+      <button type="button" onClick={() => setCerteza(true)} className={cn(BOTAO, 'bg-neutro-branco text-texto-sobre-cor', className)}>
         Desconectar
       </button>
     )
   return (
-    <div className="rounded-2xl bg-brasa/10 p-4">
-      <p className="mb-3">{aviso}</p>
+    <div className="w-full rounded-bloco bg-texto-sobre-cor p-4 text-neutro-branco">
+      <p className="mb-3 texto-legenda">{aviso}</p>
       <div className="flex flex-wrap gap-2">
-        <SpringButton className="bg-brasa! text-cartao!" onClick={onConfirmar}>
+        <button type="button" onClick={onConfirmar} className={cn(BOTAO, 'bg-status-coral text-texto-sobre-cor')}>
           Desconectar
-        </SpringButton>
-        <SpringButton variant="quiet" autoFocus onClick={() => setCerteza(false)}>
+        </button>
+        <button ref={ficar} type="button" onClick={() => setCerteza(false)} className={cn(BOTAO, 'bg-neutro-branco text-texto-sobre-cor')}>
           Deixar ligado
-        </SpringButton>
+        </button>
       </div>
     </div>
   )

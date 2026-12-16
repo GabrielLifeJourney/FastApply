@@ -8,10 +8,11 @@ const links = [...pagina.querySelectorAll('link[rel~="icon"], link[rel="apple-to
 )
 
 describe('ícones do site', () => {
-  it('o logo usa o azul e o amarelo da paleta', () => {
-    const logo = readFileSync(join(PUBLICO, 'assets', 'logo.svg'), 'utf8')
-    const paleta = readFileSync('src/index.css', 'utf8')
-    for (const cor of ['marca', 'sol']) expect(logo).toContain(`fill="${new RegExp(`--${cor}: (#\\w+)`).exec(paleta)?.[1]}"`)
+  it('o logo é o bumerangue no ciano da paleta', () => {
+    const logo = readFileSync(join(PUBLICO, 'assets', 'logo.svg'), 'utf8').toLowerCase()
+    const ciano = /--marca-ciano-vivo: (#\w+)/.exec(readFileSync('src/index.css', 'utf8'))?.[1]
+    expect(logo).toContain(`fill="${ciano}"`)
+    expect(logo).toContain('aria-label="fastapply"')
   })
 
   it('a página aponta para arquivos que existem', () => {
