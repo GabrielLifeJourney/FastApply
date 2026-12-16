@@ -698,6 +698,109 @@ paths:
           $ref: '#/components/responses/EntrevistaNaoEncontrada'
         '500':
           $ref: '#/components/responses/ErroInterno'
+    patch:
+      tags: [Entrevistas]
+      operationId: remarcarEntrevista
+      summary: Remarca uma entrevista
+      description: |
+        Troca o `titulo`, o `inicio`, os `minutos` e o `fuso`, conferidos como ao marcar. A entrevista continua na
+        mesma candidatura: um `candidaturaId` no corpo é ignorado. Mandar os valores que já estão lá não muda nada,
+        nem a `atualizadaEm`. Uma entrevista cancelada não é remarcada: desfaça o cancelamento antes.
+      security:
+        - sessao: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [titulo, inicio, minutos, fuso, atualizadaEm]
+              properties:
+                titulo:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  example: Conversa com RH
+                inicio:
+                  $ref: '#/components/schemas/Momento'
+                  description: O instante em que começa, de 2000 até dois anos a partir de hoje.
+                minutos:
+                  $ref: '#/components/schemas/Minutos'
+                fuso:
+                  $ref: '#/components/schemas/Fuso'
+                atualizadaEm:
+                  $ref: '#/components/schemas/VersaoEntrevista'
+      responses:
+        '200':
+          description: A entrevista como ficou.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entrevista'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/EntrevistaNaoEncontrada'
+        '409':
+          $ref: '#/components/responses/EntrevistaMudou'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/interviews/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Entrevista'
+    patch:
+      tags: [Entrevistas]
+      operationId: cancelarEntrevista
+      summary: Cancela ou desfaz o cancelamento
+      description: |
+        Uma entrevista cancelada sai da consulta por período, mas continua em `GET /v1/interviews/{id}` e na
+        candidatura. Desfazer o cancelamento a traz de volta com o mesmo horário. Pedir o valor atual não muda nada,
+        nem a `atualizadaEm`.
+      security:
+        - sessao: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cancelada, atualizadaEm]
+              properties:
+                cancelada:
+                  type: boolean
+                atualizadaEm:
+                  $ref: '#/components/schemas/VersaoEntrevista'
+      responses:
+        '200':
+          description: A entrevista como ficou.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entrevista'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/EntrevistaNaoEncontrada'
+        '409':
+          $ref: '#/components/responses/EntrevistaMudou'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
 components:
   parameters:
     Entrevista:
@@ -838,6 +941,11 @@ components:
       type: integer
       format: int64
       description: A `atualizadaEm` da candidatura que está na tela. Se já for outra, a API responde 409 e não muda nada.
+      example: 1797000000000
+    VersaoEntrevista:
+      type: integer
+      format: int64
+      description: A `atualizadaEm` da entrevista que está na tela. Se já for outra, a API responde 409 e não muda nada.
       example: 1797000000000
     Fuso:
       type: string
@@ -1095,6 +1203,20 @@ components:
             title: Conflict
             status: 409
             detail: Esta candidatura mudou depois que você abriu. Recarregue para ver como ela está.
+            codigo: conflito
+    EntrevistaMudou:
+      description: |
+        A entrevista mudou depois da `atualizadaEm` enviada, ou está cancelada e o pedido é para remarcar. Nada foi
+        salvo; busque de novo antes de repetir.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            detail: Esta entrevista mudou depois que você abriu. Recarregue para ver como ela está.
             codigo: conflito
     SemSessao:
       description: Sem sessão, ou com sessão vencida ou encerrada.

@@ -10,6 +10,28 @@ import (
 	"time"
 )
 
+const cancelInterview = `-- name: CancelInterview :exec
+UPDATE interview SET cancelled = $1, updated_at = $2
+WHERE id = $3 AND account_id = $4
+`
+
+type CancelInterviewParams struct {
+	Cancelled bool
+	UpdatedAt time.Time
+	ID        string
+	AccountID string
+}
+
+func (q *Queries) CancelInterview(ctx context.Context, arg CancelInterviewParams) error {
+	_, err := q.db.Exec(ctx, cancelInterview,
+		arg.Cancelled,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.AccountID,
+	)
+	return err
+}
+
 const countInterviewsInPeriod = `-- name: CountInterviewsInPeriod :one
 SELECT count(*)
 FROM interview
@@ -262,6 +284,21 @@ func (q *Queries) ListInterviewsInPeriod(ctx context.Context, arg ListInterviews
 	return items, nil
 }
 
+const lockInterview = `-- name: LockInterview :exec
+SELECT 1 FROM interview WHERE id = $1 AND account_id = $2 FOR UPDATE
+`
+
+type LockInterviewParams struct {
+	ID        string
+	AccountID string
+}
+
+// Makes other changes to this interview wait for this transaction.
+func (q *Queries) LockInterview(ctx context.Context, arg LockInterviewParams) error {
+	_, err := q.db.Exec(ctx, lockInterview, arg.ID, arg.AccountID)
+	return err
+}
+
 const ownsApplication = `-- name: OwnsApplication :one
 SELECT EXISTS (SELECT 1 FROM application WHERE id = $1 AND account_id = $2)
 `
@@ -276,4 +313,33 @@ func (q *Queries) OwnsApplication(ctx context.Context, arg OwnsApplicationParams
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const rescheduleInterview = `-- name: RescheduleInterview :exec
+UPDATE interview
+SET title = $1, starts_at = $2, minutes = $3, time_zone = $4, updated_at = $5
+WHERE id = $6 AND account_id = $7
+`
+
+type RescheduleInterviewParams struct {
+	Title     string
+	StartsAt  time.Time
+	Minutes   int32
+	TimeZone  string
+	UpdatedAt time.Time
+	ID        string
+	AccountID string
+}
+
+func (q *Queries) RescheduleInterview(ctx context.Context, arg RescheduleInterviewParams) error {
+	_, err := q.db.Exec(ctx, rescheduleInterview,
+		arg.Title,
+		arg.StartsAt,
+		arg.Minutes,
+		arg.TimeZone,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.AccountID,
+	)
+	return err
 }

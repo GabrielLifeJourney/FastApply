@@ -47,6 +47,8 @@ func (i *Interviews) Routes() []servidor.Route {
 		{Pattern: "GET " + path, Handler: i.guard(i.inPeriod)},
 		{Pattern: "POST " + path, Handler: i.guard(i.create)},
 		{Pattern: "GET " + path + "/{id}", Handler: i.guard(i.show)},
+		{Pattern: "PATCH " + path + "/{id}", Handler: i.guard(i.reschedule)},
+		{Pattern: "PATCH " + path + "/{id}/cancel", Handler: i.guard(i.cancel)},
 		{Pattern: "GET /v1/applications/{id}/interviews", Handler: i.guard(i.ofApplication)},
 	}
 }

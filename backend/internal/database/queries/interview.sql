@@ -16,6 +16,19 @@ SELECT id, application_id, title, starts_at, minutes, time_zone, cancelled, upda
 FROM interview
 WHERE id = $1 AND account_id = $2;
 
+-- Makes other changes to this interview wait for this transaction.
+-- name: LockInterview :exec
+SELECT 1 FROM interview WHERE id = $1 AND account_id = $2 FOR UPDATE;
+
+-- name: RescheduleInterview :exec
+UPDATE interview
+SET title = @title, starts_at = @starts_at, minutes = @minutes, time_zone = @time_zone, updated_at = @updated_at
+WHERE id = @id AND account_id = @account_id;
+
+-- name: CancelInterview :exec
+UPDATE interview SET cancelled = @cancelled, updated_at = @updated_at
+WHERE id = @id AND account_id = @account_id;
+
 -- An interview is in the period when any part of it is. None lasts more than 480 minutes, so
 -- earliest_start is the period's start minus 480 minutes, and the index is read only from there.
 -- name: ListInterviewsInPeriod :many
