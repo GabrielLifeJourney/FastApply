@@ -17,15 +17,16 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import * as m from 'motion/react-m'
 import { memo, useMemo, useRef, useState } from 'react'
 import { agruparPorEtapa } from '@/dominio/funil'
-import { type Candidatura, COR_ETAPA, ETAPAS, type Etapa, NOME_ETAPA } from '@/dominio/tipos'
+import { type Candidatura, ETAPAS, ETAPAS_FUNIL, type Etapa, NOME_ETAPA } from '@/dominio/tipos'
 import { useLoja } from '@/estado/loja'
 import { useTela } from '@/estado/tela'
 import { cn } from '@/lib/cn'
 import { haQuanto } from '@/lib/datas'
-import { LogoEmpresa } from './Empresa'
-import { Aderencia } from './Etiquetas'
+import { Chip } from './ui/Chip'
+import { COR_DA_ETAPA, FUNDO_DA_ETAPA } from './ui/Etapa'
 
-const ALTURA_CARTAO = 118
+const ALTURA_CARTAO = 206
+const PASSOS = ETAPAS_FUNIL.length
 
 const acharColuna: CollisionDetection = (args) => {
   const sobOPonteiro = pointerWithin(args)
@@ -33,24 +34,46 @@ const acharColuna: CollisionDetection = (args) => {
 }
 
 function Miolo({ candidatura: c }: { candidatura: Candidatura }) {
+  const passo = (ETAPAS_FUNIL as readonly Etapa[]).indexOf(c.etapa) + 1
   return (
     <>
-      <span className="flex items-center gap-3">
-        <LogoEmpresa nome={c.empresa} className="size-9 rounded-xl text-[15px]" />
-        <span className="min-w-0 flex-1">
-          <b className="block truncate font-semibold">{c.empresa}</b>
-          <span className="block truncate text-[13px] text-apagado">{c.cargo}</span>
-        </span>
+      <span className="flex items-center justify-between texto-detalhe">
+        <span className="truncate">{c.empresa}</span>
+        <SetaPequena />
       </span>
-      <span className="mt-auto flex items-center justify-between text-[13px] text-apagado">
-        <span>
-          {c.plataforma}, {haQuanto(c.atualizadaEm)}
+      <b className="mt-2.5 block truncate texto-corpo-forte">{c.cargo}</b>
+      <span className="block truncate text-texto-sobre-cor-suave texto-legenda">{c.salario ?? 'Salário não informado'}</span>
+      <span className="mt-3 flex items-center justify-between">
+        <span className="rounded-full bg-texto-sobre-cor px-2.5 py-1 text-neutro-branco tabular-nums texto-detalhe-forte">Nota {c.aderencia}/10</span>
+        <span className="tabular-nums texto-detalhe">{passo > 0 ? `${passo} de ${PASSOS}` : 'Encerrada'}</span>
+      </span>
+      <span aria-hidden className="mt-3 block h-1 overflow-hidden rounded-full bg-neutro-branco/70">
+        <span className="block h-full rounded-full bg-texto-sobre-cor" style={{ width: `${(Math.max(passo, 1) / PASSOS) * 100}%` }} />
+      </span>
+      <span className="mt-auto flex items-center justify-between gap-2 pt-3 texto-detalhe">
+        <span className="truncate">
+          {c.plataforma} · {haQuanto(c.atualizadaEm)}
         </span>
-        <Aderencia nota={c.aderencia} className="text-tinta" />
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-texto-sobre-cor text-neutro-branco texto-micro-forte">
+          {c.empresa.charAt(0).toUpperCase()}
+        </span>
       </span>
     </>
   )
 }
+
+function SetaPequena() {
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 11 11 5M6 5h5v5" />
+    </svg>
+  )
+}
+
+/** Recusada usa o cinza claro nos dois temas, para o texto escuro do cartão manter o contraste. */
+const FUNDO_CARTAO: Record<Etapa, string> = { ...FUNDO_DA_ETAPA, recusada: '#bdbdbd' }
+
+const CLASSE_CARTAO = 'flex h-[196px] w-full flex-col rounded-[20px] p-4 text-left text-texto-sobre-cor'
 
 const Cartao = memo(function Cartao({ candidatura }: { candidatura: Candidatura }) {
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id: candidatura.id })
@@ -62,11 +85,10 @@ const Cartao = memo(function Cartao({ candidatura }: { candidatura: Candidatura 
       {...attributes}
       {...listeners}
       aria-roledescription="cartão que arrasta"
+      aria-label={`${candidatura.empresa}, ${candidatura.cargo}, nota ${candidatura.aderencia} de 10`}
       onClick={(e) => abrir({ tipo: 'candidatura', id: candidatura.id }, e.currentTarget)}
-      className={cn(
-        'flex h-[110px] w-full flex-col rounded-[20px] bg-cartao p-3.5 text-left transition-[opacity,box-shadow] hover:shadow-[0_0_0_2px_var(--linha)]',
-        isDragging && 'opacity-30',
-      )}
+      className={cn(CLASSE_CARTAO, 'transition-[opacity,filter] hover:brightness-[1.04]', isDragging && 'opacity-30')}
+      style={{ background: FUNDO_CARTAO[candidatura.etapa] }}
     >
       <Miolo candidatura={candidatura} />
     </button>
@@ -80,24 +102,27 @@ function Coluna({ etapa, candidaturas }: { etapa: Etapa; candidaturas: Candidatu
     count: candidaturas.length,
     getScrollElement: () => rolagem.current,
     estimateSize: () => ALTURA_CARTAO,
-    overscan: 4,
+    overscan: 3,
     getItemKey: (i) => candidaturas[i].id,
   })
   return (
     <section
       ref={setNodeRef}
       aria-label={NOME_ETAPA[etapa]}
-      className={cn('flex w-[276px] shrink-0 flex-col rounded-[26px] bg-suave transition-shadow', isOver && 'shadow-[inset_0_0_0_3px_var(--sol)]')}
+      className={cn(
+        'flex w-[268px] shrink-0 flex-col rounded-cartao bg-superficie-cartao transition-shadow',
+        isOver && 'shadow-[inset_0_0_0_3px_var(--marca-amarelo)]',
+      )}
     >
-      <h2 className="flex items-center gap-2 px-4 pt-4 pb-3 text-[15px] font-bold tracking-normal">
-        <span className="size-2.5 rounded-full" style={{ background: COR_ETAPA[etapa] }} aria-hidden />
+      <h2 className="flex items-center gap-2 px-[18px] pt-4 pb-3 text-texto-principal texto-rotulo">
+        <span className="size-2 rounded-full" style={{ background: COR_DA_ETAPA[etapa] }} aria-hidden />
         {NOME_ETAPA[etapa]}
-        <m.span key={candidaturas.length} initial={{ scale: 1.4 }} animate={{ scale: 1 }} className="ml-auto font-semibold text-apagado tabular-nums">
-          {candidaturas.length}
+        <m.span key={candidaturas.length} initial={{ scale: 1.3 }} animate={{ scale: 1 }}>
+          <Chip tipo="contador">{candidaturas.length}</Chip>
         </m.span>
       </h2>
-      <div ref={rolagem} className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {candidaturas.length === 0 && <p className="px-4 py-8 text-center text-sm text-apagado">Arraste um cartão para cá</p>}
+      <div ref={rolagem} className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+        {candidaturas.length === 0 && <p className="px-4 py-8 text-center text-texto-apagado texto-legenda">Arraste um cartão para cá</p>}
         <ul className="relative" style={{ height: virtual.getTotalSize() }}>
           {virtual.getVirtualItems().map((item) => (
             <li key={item.key} className="absolute inset-x-0 top-0" style={{ transform: `translateY(${item.start}px)` }}>
@@ -132,7 +157,7 @@ export default function Quadro({ candidaturas }: { candidaturas: Candidatura[] }
       onDragCancel={() => setArrastada(null)}
       onDragEnd={soltar}
     >
-      <div className="-mx-4 flex min-h-0 flex-1 gap-3 overflow-x-auto px-4 pb-4 lg:-mx-8 lg:px-8">
+      <div className="-mx-4 flex min-h-0 flex-1 gap-3 overflow-x-auto px-4 pb-6 lg:-mx-8 lg:px-8">
         {ETAPAS.map((etapa) => (
           <Coluna key={etapa} etapa={etapa} candidaturas={grupos[etapa]} />
         ))}
@@ -142,7 +167,8 @@ export default function Quadro({ candidaturas }: { candidaturas: Candidatura[] }
           <m.div
             initial={{ rotate: 0, scale: 1 }}
             animate={{ rotate: 3, scale: 1.04 }}
-            className="flex h-[110px] cursor-grabbing flex-col rounded-[20px] bg-cartao p-3.5 shadow-2xl"
+            className={cn(CLASSE_CARTAO, 'cursor-grabbing sombra-flutuante')}
+            style={{ background: FUNDO_CARTAO[arrastada.etapa] }}
           >
             <Miolo candidatura={arrastada} />
           </m.div>
