@@ -10,6 +10,38 @@ import (
 	"time"
 )
 
+const countInterviewsInPeriod = `-- name: CountInterviewsInPeriod :one
+SELECT count(*)
+FROM interview
+WHERE account_id = $1
+    AND starts_at < $2
+    AND starts_at > $3
+    AND starts_at + minutes * interval '1 minute' > $4
+    AND ($5::boolean OR NOT cancelled)
+`
+
+type CountInterviewsInPeriodParams struct {
+	AccountID        string
+	Until            time.Time
+	EarliestStart    time.Time
+	Since            time.Time
+	IncludeCancelled bool
+}
+
+// The filters are the same as in ListInterviewsInPeriod.
+func (q *Queries) CountInterviewsInPeriod(ctx context.Context, arg CountInterviewsInPeriodParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countInterviewsInPeriod,
+		arg.AccountID,
+		arg.Until,
+		arg.EarliestStart,
+		arg.Since,
+		arg.IncludeCancelled,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createInterview = `-- name: CreateInterview :one
 INSERT INTO interview (account_id, application_id, idempotency_key, request_hash, title, starts_at, minutes, time_zone, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -138,6 +170,78 @@ func (q *Queries) ListApplicationInterviews(ctx context.Context, arg ListApplica
 	var items []ListApplicationInterviewsRow
 	for rows.Next() {
 		var i ListApplicationInterviewsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ApplicationID,
+			&i.Title,
+			&i.StartsAt,
+			&i.Minutes,
+			&i.TimeZone,
+			&i.Cancelled,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInterviewsInPeriod = `-- name: ListInterviewsInPeriod :many
+SELECT id, application_id, title, starts_at, minutes, time_zone, cancelled, updated_at
+FROM interview
+WHERE account_id = $1
+    AND starts_at < $2
+    AND starts_at > $3
+    AND starts_at + minutes * interval '1 minute' > $4
+    AND ($5::boolean OR NOT cancelled)
+ORDER BY starts_at, id
+LIMIT $7 OFFSET $6
+`
+
+type ListInterviewsInPeriodParams struct {
+	AccountID        string
+	Until            time.Time
+	EarliestStart    time.Time
+	Since            time.Time
+	IncludeCancelled bool
+	Skipped          int32
+	PageSize         int32
+}
+
+type ListInterviewsInPeriodRow struct {
+	ID            string
+	ApplicationID string
+	Title         string
+	StartsAt      time.Time
+	Minutes       int32
+	TimeZone      string
+	Cancelled     bool
+	UpdatedAt     time.Time
+}
+
+// An interview is in the period when any part of it is. None lasts more than 480 minutes, so
+// earliest_start is the period's start minus 480 minutes, and the index is read only from there.
+func (q *Queries) ListInterviewsInPeriod(ctx context.Context, arg ListInterviewsInPeriodParams) ([]ListInterviewsInPeriodRow, error) {
+	rows, err := q.db.Query(ctx, listInterviewsInPeriod,
+		arg.AccountID,
+		arg.Until,
+		arg.EarliestStart,
+		arg.Since,
+		arg.IncludeCancelled,
+		arg.Skipped,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListInterviewsInPeriodRow
+	for rows.Next() {
+		var i ListInterviewsInPeriodRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.ApplicationID,

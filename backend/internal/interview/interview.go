@@ -44,6 +44,7 @@ func New(pool *pgxpool.Pool, guard Guard, log *slog.Logger) *Interviews {
 
 func (i *Interviews) Routes() []servidor.Route {
 	return []servidor.Route{
+		{Pattern: "GET " + path, Handler: i.guard(i.inPeriod)},
 		{Pattern: "POST " + path, Handler: i.guard(i.create)},
 		{Pattern: "GET " + path + "/{id}", Handler: i.guard(i.show)},
 		{Pattern: "GET /v1/applications/{id}/interviews", Handler: i.guard(i.ofApplication)},

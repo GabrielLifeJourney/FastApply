@@ -16,6 +16,29 @@ SELECT id, application_id, title, starts_at, minutes, time_zone, cancelled, upda
 FROM interview
 WHERE id = $1 AND account_id = $2;
 
+-- An interview is in the period when any part of it is. None lasts more than 480 minutes, so
+-- earliest_start is the period's start minus 480 minutes, and the index is read only from there.
+-- name: ListInterviewsInPeriod :many
+SELECT id, application_id, title, starts_at, minutes, time_zone, cancelled, updated_at
+FROM interview
+WHERE account_id = @account_id
+    AND starts_at < @until
+    AND starts_at > @earliest_start
+    AND starts_at + minutes * interval '1 minute' > @since
+    AND (@include_cancelled::boolean OR NOT cancelled)
+ORDER BY starts_at, id
+LIMIT @page_size OFFSET @skipped;
+
+-- The filters are the same as in ListInterviewsInPeriod.
+-- name: CountInterviewsInPeriod :one
+SELECT count(*)
+FROM interview
+WHERE account_id = @account_id
+    AND starts_at < @until
+    AND starts_at > @earliest_start
+    AND starts_at + minutes * interval '1 minute' > @since
+    AND (@include_cancelled::boolean OR NOT cancelled);
+
 -- name: ListApplicationInterviews :many
 SELECT id, application_id, title, starts_at, minutes, time_zone, cancelled, updated_at
 FROM interview

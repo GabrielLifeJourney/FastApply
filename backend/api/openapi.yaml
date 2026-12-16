@@ -548,6 +548,61 @@ paths:
         '500':
           $ref: '#/components/responses/ErroInterno'
   /v1/interviews:
+    get:
+      tags: [Entrevistas]
+      operationId: listarEntrevistasDoPeriodo
+      summary: Lista as entrevistas de um período
+      description: |
+        Entra toda entrevista com alguma parte no período: começa antes de `ate` e termina depois de `de`. Uma
+        entrevista das 23:30 às 00:30 aparece no dia em que começa e no seguinte. Vêm em ordem de início.
+      security:
+        - sessao: []
+      parameters:
+        - name: de
+          in: query
+          required: true
+          description: Começo do período, incluído.
+          schema:
+            $ref: '#/components/schemas/Momento'
+        - name: ate
+          in: query
+          required: true
+          description: Fim do período, excluído. Maior que `de`, e no máximo 366 dias depois.
+          schema:
+            $ref: '#/components/schemas/Momento'
+        - name: incluirCanceladas
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: pagina
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000000
+            default: 1
+        - name: limite
+          in: query
+          description: Quantas vêm em cada página.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+      responses:
+        '200':
+          description: Uma página do período. Vem vazia quando nada cabe nele ou a página passa da última.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListaEntrevistas'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
     post:
       tags: [Entrevistas]
       operationId: marcarEntrevista
@@ -838,6 +893,28 @@ components:
           description: Uma entrevista cancelada some da consulta por período, mas continua na candidatura.
         atualizadaEm:
           $ref: '#/components/schemas/Momento'
+    ListaEntrevistas:
+      type: object
+      additionalProperties: false
+      required: [dados, pagina, limite, quantidade, total, totalPaginas]
+      properties:
+        dados:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Entrevista'
+        pagina:
+          type: integer
+        limite:
+          type: integer
+        quantidade:
+          type: integer
+          description: Quantas vieram nesta página.
+        total:
+          type: integer
+          description: Quantas existem no período, em todas as páginas.
+        totalPaginas:
+          type: integer
     NovaCandidatura:
       type: object
       required: [empresa, cargo, plataforma]
