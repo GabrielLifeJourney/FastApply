@@ -189,7 +189,6 @@
   }
 }
 
-
 /* Estilos de texto do design: Títulos/* em Outfit, Texto/* em Geist. Ex.: Títulos/Tela -> titulo-tela. */
 @utility titulo-display {
   font-family: var(--font-titulo);

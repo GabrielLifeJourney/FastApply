@@ -11,6 +11,21 @@ import { Etapa } from '@/componentes/ui/Etapa'
 import { OpcaoSegmentada } from '@/componentes/ui/OpcaoSegmentada'
 import { ETAPAS, NOME_ETAPA } from '@/dominio/tipos'
 
+function Exemplo() {
+  const [valor, setValor] = useState<'dia' | 'semana'>('dia')
+  return (
+    <OpcaoSegmentada
+      rotulo="Período"
+      valor={valor}
+      aoMudar={setValor}
+      opcoes={[
+        { valor: 'dia', nome: 'Dia' },
+        { valor: 'semana', nome: 'Semana' },
+      ]}
+    />
+  )
+}
+
 describe('componentes do Design System', () => {
   it('o botão não envia formulário sem pedir', () => {
     render(<Botao>Enviar agora</Botao>)
@@ -46,20 +61,6 @@ describe('componentes do Design System', () => {
   })
 
   it('a opção segmentada marca uma opção por vez', async () => {
-    function Exemplo() {
-      const [valor, setValor] = useState<'dia' | 'semana'>('dia')
-      return (
-        <OpcaoSegmentada
-          rotulo="Período"
-          valor={valor}
-          aoMudar={setValor}
-          opcoes={[
-            { valor: 'dia', nome: 'Dia' },
-            { valor: 'semana', nome: 'Semana' },
-          ]}
-        />
-      )
-    }
     render(
       <LazyMotion features={domMax} strict>
         <Exemplo />
