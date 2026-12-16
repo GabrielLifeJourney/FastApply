@@ -9,7 +9,7 @@ import { useLoja } from '@/estado/loja'
 import { irPara, type Rota } from '@/estado/rota'
 import { useTela } from '@/estado/tela'
 import { LogoEmpresa } from './Empresa'
-import { EtiquetaEtapa } from './Etiquetas'
+import { Etapa } from './ui/Etapa'
 
 const MAXIMO = 6
 const TELAS: [Rota, string][] = [
@@ -120,7 +120,7 @@ function Resultados({ busca, fechar, origem }: { busca: string; fechar(): void; 
           <span className="min-w-0 flex-1 truncate">
             <b className="font-semibold">{c.empresa}</b> <span className="text-apagado">{c.cargo}</span>
           </span>
-          <EtiquetaEtapa etapa={c.etapa} />
+          <Etapa etapa={c.etapa} />
         </Command.Item>
       ))}
     </Command.Group>
