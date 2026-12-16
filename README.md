@@ -50,6 +50,33 @@ A visão completa, com stacks, squads e roteiro, está em **[PRODUTO.md](PRODUTO
 
 ## Como rodar
 
+### Tudo com Docker
+
+O jeito mais rápido de começar. Sobe o portal, a API e o banco com um comando, sem instalar Node nem Go. Precisa só do [Docker Desktop](https://www.docker.com/products/docker-desktop/) no Windows e no macOS, ou do Docker Engine com o Compose 2.22 ou mais novo no Linux.
+
+Só na primeira vez, crie a configuração:
+
+```sh
+cp .env.example .env
+```
+
+Depois, suba tudo:
+
+```sh
+docker compose up --watch
+```
+
+A primeira subida demora alguns minutos, porque baixa as imagens e compila a API. Quando `docker compose ps` mostrar os três serviços como `healthy`, abra http://localhost:5173 e entre pelo Discord de mentira. Ao salvar um arquivo, o portal atualiza a tela e a API reinicia sozinha.
+
+| Comando | Faz |
+|---|---|
+| `docker compose up --watch` | Sobe tudo e acompanha as mudanças nos arquivos |
+| `docker compose down` | Desliga tudo. Os dados do banco continuam guardados |
+| `docker compose down -v` | Desliga e **apaga** os dados do banco |
+| `docker compose logs -f api` | Mostra os logs da API |
+
+Se uma porta já estiver em uso, troque `PORTAL_PORTA`, `API_PORTA` ou `BANCO_PORTA` no `.env`. As portas abrem só para a sua máquina. O robô não roda no Docker: ele usa o seu navegador. Veja [Robô](#robô).
+
 ### Portal
 
 Precisa do Node 22 ou mais novo.
