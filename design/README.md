@@ -1,21 +1,13 @@
 # Design do FastApply · proposta v2
 
 > [!NOTE]
-> Isto é uma **proposta** do squad Frontend. Vale como ponto de partida e precisa da aprovação do time antes de virar código.
+> Isto é o design do portal, proposto pelo squad Frontend. É a referência para a implementação no `frontend/`.
 
 Tudo o que aparece aqui segue a regra de negócio que já existe no portal (`frontend/src/dominio` e `frontend/src/estado`). Se o app não faz, a tela não mostra.
 
 ## O que ver primeiro
 
-Não precisa instalar nada para revisar: as imagens estão em [`telas/`](telas).
-
-| Imagem | O que mostra |
-|---|---|
-| [Capa](telas/proposta-0-capa.png) | Resumo e índice |
-| [Design System](telas/proposta-design-system.png) | Cores (escuro e claro), tipografia, raio e espaço, marca e componentes |
-| [Desktop escuro](telas/proposta-desktop-escuro.png) · [claro](telas/proposta-desktop-claro.png) | V01 a V10 e as telas de carregamento |
-| [Mobile escuro](telas/proposta-mobile-escuro.png) · [claro](telas/proposta-mobile-claro.png) | M01 a M16 |
-| [Modais escuro](telas/proposta-modais-escuro.png) · [claro](telas/proposta-modais-claro.png) | Diálogos, menus, avisos e estados (vazio, carregando, erro) |
+As imagens de cada tela, em modo escuro e claro, estão na descrição do [PR #42](https://github.com/lucasmarujo/FastApply/pull/42). Elas não ficam no repositório.
 
 Nomes das telas: **V** desktop, **M** mobile, **D** diálogo, **E** estado, **L** carregamento.
 
