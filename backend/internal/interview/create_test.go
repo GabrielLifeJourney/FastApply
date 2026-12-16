@@ -231,6 +231,8 @@ func TestAccountsDoNotSeeEachOthersInterviews(t *testing.T) {
 			wantProblem(t, joao.do(http.MethodGet, "/v1/applications/"+id+"/interviews", ""), http.StatusNotFound, "nao_encontrado")
 		})
 	}
+	joao.wantInPeriod(period(day(20)) + "&incluirCanceladas=true")
+	maria.wantInPeriod(period(day(20)), scheduled)
 	api.wantStored(t, 1)
 }
 
@@ -267,9 +269,19 @@ func TestInterviewsNeedASessionAndTheSameSite(t *testing.T) {
 	wantProblem(t, visitor.post(body, newKey()), http.StatusUnauthorized, "sem_sessao")
 	wantProblem(t, visitor.do(http.MethodGet, path+"/"+scheduled.ID, ""), http.StatusUnauthorized, "sem_sessao")
 	wantProblem(t, visitor.do(http.MethodGet, "/v1/applications/"+acme.ID+"/interviews", ""), http.StatusUnauthorized, "sem_sessao")
-	elsewhere := maria.do(http.MethodPost, path, toJSON(t, body), "Idempotency-Key", newKey(), "Origin", "https://outro.test", "Sec-Fetch-Site", "cross-site")
+	wantProblem(t, visitor.do(http.MethodGet, path+period(day(20)), ""), http.StatusUnauthorized, "sem_sessao")
+	wantProblem(t, visitor.reschedule(scheduled.ID, moved(scheduled, at(2026, time.December, 21, 15, 0), 45)), http.StatusUnauthorized, "sem_sessao")
+	wantProblem(t, visitor.cancel(scheduled.ID, cancelling(scheduled, true)), http.StatusUnauthorized, "sem_sessao")
+
+	crossSite := []string{"Origin", "https://outro.test", "Sec-Fetch-Site", "cross-site"}
+	elsewhere := maria.do(http.MethodPost, path, toJSON(t, body), append([]string{"Idempotency-Key", newKey()}, crossSite...)...)
 	wantProblem(t, elsewhere, http.StatusForbidden, "origem_recusada")
+	rescheduled := maria.do(http.MethodPatch, path+"/"+scheduled.ID, toJSON(t, moved(scheduled, at(2026, time.December, 21, 15, 0), 45)), crossSite...)
+	wantProblem(t, rescheduled, http.StatusForbidden, "origem_recusada")
+	cancelled := maria.do(http.MethodPatch, path+"/"+scheduled.ID+"/cancel", toJSON(t, cancelling(scheduled, true)), crossSite...)
+	wantProblem(t, cancelled, http.StatusForbidden, "origem_recusada")
 	api.wantStored(t, 1)
+	maria.wantUnchanged(scheduled)
 }
 
 func TestLogsHoldNothingAboutTheInterview(t *testing.T) {
