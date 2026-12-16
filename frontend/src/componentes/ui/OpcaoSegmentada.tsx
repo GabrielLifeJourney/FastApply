@@ -14,7 +14,7 @@ type Props<T extends string> = {
 export function OpcaoSegmentada<T extends string>({ rotulo, opcoes, valor, aoMudar, className }: Props<T>) {
   const grupo = useId()
   return (
-    <div role="radiogroup" aria-label={rotulo} className={cn('inline-flex flex-wrap gap-2', className)}>
+    <div role="radiogroup" aria-label={rotulo} className={cn('inline-flex flex-wrap rounded-full bg-superficie-elevada p-1', className)}>
       {opcoes.map((opcao) => {
         const ativa = opcao.valor === valor
         return (
