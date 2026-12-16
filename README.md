@@ -118,6 +118,18 @@ O lint e o format usam o [Biome](https://biomejs.dev/). As regras dos dois proje
 
 O passo a passo completo está em [Fluxo de trabalho](PRODUTO.md#fluxo-de-trabalho).
 
+### Proteções automáticas
+
+- **`.gitignore` da raiz:** deixa de fora, em qualquer pasta, todo `.env` (menos o `.env.example`), todo PDF, `node_modules/` e `dist/`. Também deixa de fora os dados do robô em `apply_automation/dados/`. O workflow [Repositório](.github/workflows/repositorio.yml) confere essas regras sempre que um `.gitignore` muda.
+- **Dependabot:** toda segunda abre um PR de atualização por pasta, com a label do squad que cuida dela: `frontend/`, `apply_automation/`, `backend/` e as Actions. Atualização de versão major vem num PR separado. Revise como qualquer PR.
+
+#### Para o dono do repositório
+
+Esta parte não dá para fazer por código. Em **Settings → Code security**, ligue:
+
+- **Secret scanning** e **Push protection**: o GitHub recusa um push que tenha token ou senha de verdade.
+- **Dependabot alerts** e **Dependabot security updates**: avisam sobre dependência com falha conhecida e já abrem o PR com a correção.
+
 ## Licença
 
 O FastApply é open source, com a [licença MIT](LICENSE): pode usar, mudar e compartilhar, mantendo o aviso de autoria. Código de terceiros dentro do projeto mantém a licença e o autor originais.

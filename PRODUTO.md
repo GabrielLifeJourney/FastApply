@@ -31,7 +31,7 @@ O FastApply faz essa parte. Ele **acha vagas, adapta o currículo para cada uma,
 | **A pessoa no controle** | Dá para ver o que foi enviado, pausar o robô e mudar os limites. |
 | **Qualidade antes de volume** | Vaga com pouca aderência não vale o envio. |
 | **Respeitar limites** | LinkedIn e Gupy têm teto diário de envios, para proteger a conta. Captcha quem resolve é a pessoa. |
-| **Dado pessoal é sagrado** | Currículo, respostas e logins nunca entram no git nem em log. |
+| **Dado pessoal é sagrado** | Currículo, respostas e logins nunca entram no git nem em log. O repositório ajuda: veja as [proteções automáticas](README.md#proteções-automáticas). |
 
 ## Como funciona
 
