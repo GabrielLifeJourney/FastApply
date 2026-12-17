@@ -1,73 +1,84 @@
-import { SkipForward } from 'lucide-react'
-import { Animado } from '@/componentes/icones/Animado'
-import { SendIcon } from '@/componentes/icones/send'
 import { AnimatePresence, useMotionValue, useTransform } from 'motion/react'
 import * as m from 'motion/react-m'
 import { useState } from 'react'
 import { LogoEmpresa } from '@/componentes/Empresa'
-import { Aderencia, Pagina } from '@/componentes/Etiquetas'
 import { Pet } from '@/componentes/fluid/pet/Pet'
-import { SpringButton } from '@/componentes/fluid/spring-button/SpringButton'
+import { Avatar } from '@/componentes/ui/Avatar'
+import { Painel } from '@/componentes/ui/Bloco'
+import { Botao } from '@/componentes/ui/Botao'
+import { BotaoSeta } from '@/componentes/ui/BotaoSeta'
+import { Chip } from '@/componentes/ui/Chip'
 import type { Vaga } from '@/dominio/tipos'
 import { useRoboAtivo } from '@/estado/integracoes'
 import { useLoja } from '@/estado/loja'
 
-const NO_BARALHO = 3
 const DISTANCIA = 110
 const VELOCIDADE = 600
 type Destino = 'enviar' | 'pular'
 
-function Carta({ vaga, posicao, decidir }: { vaga: Vaga; posicao: number; decidir(destino: Destino): void }) {
+function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-bloco bg-superficie-elevada px-[18px] py-4">
+      <p className="text-texto-apagado texto-detalhe">{titulo}</p>
+      <p className="mt-1.5 text-texto-principal texto-corpo-medio">{children}</p>
+    </div>
+  )
+}
+
+/** A vaga da vez. No celular dá para arrastar: direita envia, esquerda pula. */
+function Vez({ vaga, decidir }: { vaga: Vaga; decidir(destino: Destino): void }) {
   const x = useMotionValue(0)
-  const rotate = useTransform(x, [-260, 260], [-12, 12])
+  const rotate = useTransform(x, [-300, 300], [-6, 6])
   const enviar = useTransform(x, [20, DISTANCIA], [0, 1])
   const pular = useTransform(x, [-DISTANCIA, -20], [1, 0])
-  const naFrente = posicao === 0
   return (
-    <m.article
-      className="absolute inset-0 flex cursor-grab touch-pan-y flex-col rounded-[32px] border border-linha bg-cartao p-6 select-none active:cursor-grabbing sm:p-8"
-      style={{ x, rotate, zIndex: NO_BARALHO - posicao }}
-      initial={{ scale: 0.86, y: 54, opacity: 0 }}
-      animate={{ scale: 1 - posicao * 0.05, y: posicao * 34, opacity: 1 }}
-      variants={{ sair: (destino: Destino) => ({ x: destino === 'enviar' ? 560 : -560, opacity: 0, transition: { duration: 0.28 } }) }}
+    <m.div
+      className="relative flex cursor-grab touch-pan-y flex-col gap-5 select-none active:cursor-grabbing"
+      style={{ x, rotate }}
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      variants={{ sair: (destino: Destino) => ({ x: destino === 'enviar' ? 480 : -480, opacity: 0, transition: { duration: 0.26 } }) }}
       exit="sair"
-      drag={naFrente ? 'x' : false}
+      drag="x"
       dragSnapToOrigin
-      dragElastic={0.9}
+      dragElastic={0.6}
       dragConstraints={{ left: 0, right: 0 }}
       onDragEnd={(_, { offset, velocity }) => {
         if (offset.x > DISTANCIA || velocity.x > VELOCIDADE) decidir('enviar')
         else if (offset.x < -DISTANCIA || velocity.x < -VELOCIDADE) decidir('pular')
       }}
-      aria-hidden={!naFrente}
     >
-      <m.span aria-hidden style={{ opacity: enviar }} className="absolute top-6 right-6 rounded-full bg-folha px-4 py-2 font-bold text-cartao">
+      <m.span
+        aria-hidden
+        style={{ opacity: enviar }}
+        className="absolute top-0 right-0 rounded-full bg-status-verde px-4 py-2 text-texto-sobre-cor texto-rotulo"
+      >
         Enviar
       </m.span>
-      <m.span aria-hidden style={{ opacity: pular }} className="absolute top-6 right-6 rounded-full bg-brasa px-4 py-2 font-bold text-cartao">
+      <m.span
+        aria-hidden
+        style={{ opacity: pular }}
+        className="absolute top-0 right-0 rounded-full bg-status-coral px-4 py-2 text-texto-sobre-cor texto-rotulo"
+      >
         Pular
       </m.span>
-      <LogoEmpresa nome={vaga.empresa} className="mb-5 size-16 rounded-[20px] text-3xl" />
-      <h2 className="text-[28px] leading-tight font-bold">{vaga.cargo}</h2>
-      <p className="mt-1 text-lg text-apagado">
-        {vaga.empresa}, {vaga.plataforma}
-      </p>
-      <p className="mt-4 text-[17px]">{vaga.motivo}.</p>
-      <ul className="mt-4 flex flex-wrap gap-2">
-        {vaga.palavras.map((p) => (
-          <li key={p} className="rounded-full bg-suave px-3 py-1.5 text-sm font-medium">
-            {p}
-          </li>
-        ))}
-      </ul>
-      <div className="mt-auto flex items-end justify-between pt-4">
-        <span className="font-semibold">{vaga.salario ?? 'Salário não informado'}</span>
-        <span className="text-right">
-          <b className="block text-4xl leading-none font-bold">{vaga.aderencia}</b>
-          <span className="text-[13px] text-apagado">de 10, combina</span>
-        </span>
+      <div className="flex items-center gap-5">
+        <Avatar nome={vaga.empresa} tamanho="g" />
+        <div className="min-w-0">
+          <h2 className="truncate text-[40px] leading-tight font-medium tracking-[-1px] text-texto-principal font-titulo lg:text-5xl">{vaga.empresa}</h2>
+          <p className="mt-1 text-texto-apagado texto-corpo">{[vaga.cargo, vaga.plataforma, vaga.salario ?? 'Salário não informado'].join(' · ')}</p>
+        </div>
       </div>
-    </m.article>
+      <Chip tipo="destaque" className="self-start">
+        Combina {vaga.aderencia} de 10
+      </Chip>
+      <h3 className="mt-1 text-texto-principal titulo-card">Sobre a vaga</h3>
+      <div className="grid gap-3">
+        <Bloco titulo="Por que esta vaga">{vaga.motivo}.</Bloco>
+        <Bloco titulo="Combina com você">{vaga.aderencia} de 10</Bloco>
+        {vaga.palavras.length > 0 && <Bloco titulo="O robô destaca no currículo">{vaga.palavras.join(' · ')}</Bloco>}
+      </div>
+    </m.div>
   )
 }
 
@@ -75,106 +86,111 @@ export default function Fila() {
   const { fila, pendencias, enviarVaga, pularVaga, concluirPendencia } = useLoja()
   const roboAtivo = useRoboAtivo()
   const [destino, setDestino] = useState<Destino>('enviar')
+  const [vaga, ...proximas] = fila
   const decidir = (escolha: Destino) => {
-    if (!fila[0]) return
+    if (!vaga) return
     setDestino(escolha)
-    if (escolha === 'enviar') enviarVaga(fila[0].id)
-    else pularVaga(fila[0].id)
+    if (escolha === 'enviar') enviarVaga(vaga.id)
+    else pularVaga(vaga.id)
   }
-  return (
-    <Pagina
-      titulo="Fila do robô"
-      texto={
-        roboAtivo
-          ? 'O robô envia uma por uma. Arraste para a direita para enviar já, ou para a esquerda para pular.'
-          : 'O robô está parado. Você ainda pode enviar na mão.'
-      }
-    >
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
-        <div
-          role="group"
-          aria-label="Escolher vaga. Seta direita envia, seta esquerda pula"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.target !== e.currentTarget) return
-            if (e.key === 'ArrowRight') decidir('enviar')
-            if (e.key === 'ArrowLeft') decidir('pular')
-          }}
-          className="rounded-[32px] lg:self-start lg:[@media(min-height:720px)]:sticky lg:[@media(min-height:720px)]:top-4"
-        >
-          <div className="relative mb-16 h-[450px]">
-            <AnimatePresence custom={destino}>
-              {fila.slice(0, NO_BARALHO).map((vaga, i) => (
-                <Carta key={vaga.id} vaga={vaga} posicao={i} decidir={decidir} />
-              ))}
-            </AnimatePresence>
-            {fila.length === 0 && (
-              <div className="cartao grid h-full place-content-center justify-items-center gap-3 p-8 text-center">
-                <div className="size-24">
-                  <Pet mood="happy" color="var(--marca)" />
-                </div>
-                <h2 className="text-2xl font-bold">Fila zerada</h2>
-                <p className="text-apagado">Na próxima busca chegam vagas novas.</p>
-              </div>
-            )}
-          </div>
-          {fila.length > 0 && (
-            <div className="grid grid-cols-2 gap-3">
-              <SpringButton variant="quiet" onClick={() => decidir('pular')} className="flex items-center justify-center gap-2">
-                <SkipForward className="size-4" aria-hidden />
-                Pular
-              </SpringButton>
-              <SpringButton onClick={() => decidir('enviar')} className="flex items-center justify-center gap-2">
-                <Animado icone={SendIcon} className="size-4" />
-                Enviar agora
-              </SpringButton>
-            </div>
-          )}
-        </div>
 
-        <div className="grid content-start gap-4">
-          {pendencias.length > 0 && (
-            <section className="rounded-3xl bg-sol p-6 text-noite">
-              <h2 className="text-xl font-bold">Pararam no captcha</h2>
-              <p className="mt-1 mb-4">As respostas estão prontas. Abra a vaga, passe no teste e marque aqui.</p>
-              <ul className="grid gap-2">
-                <AnimatePresence initial={false}>
-                  {pendencias.map((p) => (
-                    <m.li key={p.id} layout exit={{ opacity: 0, x: 60 }} className="flex items-center gap-3 rounded-2xl bg-white/55 p-3">
-                      <span className="min-w-0 flex-1">
-                        <b className="block truncate font-semibold">{p.empresa}</b>
-                        <span className="block truncate text-sm">
-                          {p.cargo}, {p.respostas} respostas
-                        </span>
-                      </span>
-                      <SpringButton className="bg-noite! text-white!" onClick={() => concluirPendencia(p.id)}>
-                        Já enviei
-                      </SpringButton>
-                    </m.li>
-                  ))}
-                </AnimatePresence>
-              </ul>
-            </section>
-          )}
-          {fila.length > 1 && (
-            <section className="cartao p-6">
-              <h2 className="mb-3 text-xl font-bold">Próximas {fila.length - 1}</h2>
-              <ol>
-                {fila.slice(1).map((v) => (
-                  <m.li key={v.id} layout="position" className="flex items-center gap-3 py-2">
-                    <LogoEmpresa nome={v.empresa} />
+  return (
+    <div className="grid gap-3 px-4 pb-8 lg:grid-cols-[minmax(0,1fr)_412px] lg:px-8">
+      <Painel
+        role="group"
+        aria-label="Vaga da vez. Seta direita envia, seta esquerda pula"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return
+          if (e.key === 'ArrowRight') decidir('enviar')
+          if (e.key === 'ArrowLeft') decidir('pular')
+        }}
+        className="flex min-h-[560px] flex-col gap-6 overflow-hidden p-7 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--marca-ciano-claro)] lg:self-start"
+      >
+        {vaga ? (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Chip tipo="info">{roboAtivo ? 'Próxima a enviar' : 'Robô parado: envie na mão'}</Chip>
+              <Chip tipo="info" className="gap-2">
+                <span aria-hidden className="size-2 rounded-full bg-marca-ciano-claro" />
+                Vaga 1 de {fila.length}
+              </Chip>
+            </div>
+            <AnimatePresence mode="popLayout" custom={destino} initial={false}>
+              <Vez key={vaga.id} vaga={vaga} decidir={decidir} />
+            </AnimatePresence>
+            <div className="mt-auto flex flex-wrap gap-3 pt-4">
+              <BotaoSeta tipo="primario" onClick={() => decidir('enviar')} className="min-w-[240px] max-sm:flex-1">
+                Enviar agora
+              </BotaoSeta>
+              <Botao tipo="escuro" tamanho="g" onClick={() => decidir('pular')}>
+                Pular
+              </Botao>
+            </div>
+          </>
+        ) : (
+          <div className="m-auto grid justify-items-center gap-3 text-center">
+            <div className="size-24">
+              <Pet mood="happy" color="var(--marca-ciano)" />
+            </div>
+            <h2 className="text-texto-principal titulo-destaque">Fila zerada</h2>
+            <p className="text-texto-apagado texto-corpo">Na próxima busca chegam vagas novas.</p>
+          </div>
+        )}
+      </Painel>
+
+      <div className="grid content-start gap-3">
+        {pendencias.length > 0 && (
+          <section className="rounded-cartao bg-marca-amarelo p-6 text-texto-sobre-cor">
+            <h2 className="titulo-card">Pararam no captcha</h2>
+            <p className="mt-1 mb-4 texto-legenda">As respostas já estão prontas. Abra a vaga, passe no teste de humano e marque aqui.</p>
+            <ul className="grid gap-3">
+              <AnimatePresence initial={false}>
+                {pendencias.map((p) => (
+                  <m.li key={p.id} layout exit={{ opacity: 0, x: 60 }} className="flex items-center gap-3">
                     <span className="min-w-0 flex-1">
-                      <b className="block truncate font-semibold">{v.empresa}</b>
-                      <span className="block truncate text-sm text-apagado">{v.cargo}</span>
+                      <b className="block truncate texto-rotulo">{p.empresa}</b>
+                      <span className="block truncate texto-detalhe">
+                        {p.cargo} · {p.respostas} respostas
+                      </span>
                     </span>
-                    <Aderencia nota={v.aderencia} className="pr-2" />
+                    <button
+                      type="button"
+                      onClick={() => concluirPendencia(p.id)}
+                      className="h-[38px] shrink-0 rounded-full bg-texto-sobre-cor px-4 text-neutro-branco transition-transform texto-botao active:scale-95"
+                    >
+                      Já enviei<span className="sr-only"> para {p.empresa}</span>
+                    </button>
                   </m.li>
                 ))}
-              </ol>
-            </section>
-          )}
-        </div>
+              </AnimatePresence>
+            </ul>
+          </section>
+        )}
+        {proximas.length > 0 && (
+          <Painel>
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+              <h2 className="text-texto-principal titulo-card">Próximas na fila</h2>
+              <p className="text-texto-apagado texto-detalhe">{proximas.length} depois desta</p>
+            </div>
+            <ol>
+              {proximas.map((v) => (
+                <m.li key={v.id} layout="position" className="flex items-center gap-3 py-2.5">
+                  <LogoEmpresa nome={v.empresa} />
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate text-texto-principal texto-rotulo">{v.empresa}</b>
+                    <span className="block truncate text-texto-apagado texto-detalhe">{v.cargo}</span>
+                  </span>
+                  <span className="text-texto-principal tabular-nums texto-rotulo">
+                    <span className="sr-only">Combina </span>
+                    {v.aderencia}/10
+                  </span>
+                </m.li>
+              ))}
+            </ol>
+          </Painel>
+        )}
       </div>
-    </Pagina>
+    </div>
   )
 }

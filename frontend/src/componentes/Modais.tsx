@@ -4,8 +4,8 @@ import { FormularioNova } from './FormularioNova'
 import { MorphDialog } from './fluid/morph-dialog/MorphDialog'
 
 const TAMANHO = {
-  candidatura: 'w-[min(860px,100%)] h-[min(720px,100%)]',
-  nova: 'w-[min(480px,100%)]',
+  candidatura: 'w-[min(712px,100%)] h-full justify-self-end max-sm:w-full',
+  nova: 'w-[min(520px,100%)]',
 } as const
 
 export function Modais() {
@@ -16,7 +16,7 @@ export function Modais() {
       onClose={fechar}
       from={origem?.isConnected ? origem : null}
       labelledBy="titulo-modal"
-      className={`bg-cartao rounded-[28px] ${modal ? TAMANHO[modal.tipo] : ''}`}
+      className={`bg-superficie-cartao rounded-[32px] ${modal ? TAMANHO[modal.tipo] : ''}`}
     >
       {modal?.tipo === 'candidatura' && <DetalheCandidatura key={modal.id} id={modal.id} />}
       {modal?.tipo === 'nova' && aberto && <FormularioNova />}
