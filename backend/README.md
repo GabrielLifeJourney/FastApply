@@ -6,6 +6,8 @@ Hoje ela tem o login pelo Discord e guarda as candidaturas de cada pessoa. O por
 
 ## Rodar
 
+O jeito mais simples é subir tudo com Docker, pela raiz do repositório: veja [Tudo com Docker](../README.md#tudo-com-docker). O passo a passo abaixo roda a API direto na sua máquina.
+
 Precisa do [Go](https://go.dev/dl/) e do [Docker](https://www.docker.com/products/docker-desktop/), que sobe o banco. A versão do Go está no `go.mod`, e o próprio Go baixa a certa se a sua for outra.
 
 Só na primeira vez, crie a configuração:
@@ -15,10 +17,11 @@ cd backend
 cp .env.example .env
 ```
 
-Depois, suba o banco e a API:
+Depois, suba o banco pela raiz do repositório e a API em `backend/`:
 
 ```sh
-docker compose up -d --wait
+docker compose up -d --wait database
+cd backend
 go run ./cmd/api
 ```
 
@@ -66,6 +69,7 @@ A API lê variáveis de ambiente. O arquivo `.env` é só uma ajuda para desenvo
 | `BANCO_URL` | Sim | Endereço do PostgreSQL 18 ou mais novo |
 | `API_PROXIES` | Em produção | Quantos servidores nossos repassam o pedido até a API e acrescentam o IP no `X-Forwarded-For`. Sem nenhum, `0` |
 | `DISCORD_FALSO` | Não | `true` liga o Discord de mentira. Só funciona em desenvolvimento e em `localhost` |
+| `API_EM_CONTAINER` | Não | `true` deixa o Discord de mentira escutar em `0.0.0.0`, dentro do container. Só o `compose.yaml` da raiz usa, e ele abre a porta só em `127.0.0.1` |
 | `DISCORD_CLIENT_ID` | Sem o Discord de mentira | Identificação do aplicativo no Discord |
 | `DISCORD_CLIENT_SECRET` | Sem o Discord de mentira | Segredo do aplicativo |
 | `DISCORD_SERVIDOR_ID` | Sem o Discord de mentira | Servidor de que a pessoa precisa ser membro |
@@ -117,15 +121,20 @@ Mude junto o `api/openapi.yaml`. Um teste falha se uma rota ou uma resposta não
 
 ## Verificações
 
-Os testes usam um PostgreSQL de verdade: deixe o `docker compose up -d --wait` rodando. Cada teste cria e apaga o próprio banco, sem mexer nos seus dados. Para usar outro servidor, defina `TESTE_BANCO_URL`.
+Os testes usam um PostgreSQL de verdade: deixe o `docker compose up -d --wait database` da raiz rodando. Cada teste cria e apaga o próprio banco, sem mexer nos seus dados. Para usar outro servidor, defina `TESTE_BANCO_URL`.
+
+Instale o [golangci-lint v2.16.0](https://github.com/golangci/golangci-lint/releases/tag/v2.16.0), a mesma versão usada no GitHub. O detector de corrida exige CGO habilitado e um compilador C. Rode os comandos em `backend/`.
 
 | Comando | Faz |
 |---|---|
 | `go build ./...` | Compila e confere os tipos |
 | `go vet ./...` | Procura erros comuns |
-| `go test ./...` | Roda os testes |
+| `golangci-lint run ./...` | Confere erros ignorados e o estilo com gofumpt e goimports |
+| `golangci-lint fmt ./...` | Corrige a formatação e organiza os imports |
+| `go test -race -cover ./...` | Detecta corridas de dados e mostra a cobertura por pacote |
+| `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` | Procura vulnerabilidades conhecidas |
 
-O GitHub roda as três em todo push na `main` e em todo PR que mexe em `backend/`.
+O GitHub roda as verificações sem alterar arquivos em todo push na `main` e em todo PR que mexe em `backend/` ou no workflow da API.
 
 ## Logs
 

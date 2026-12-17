@@ -159,3 +159,31 @@ func TestFakeDiscordOnlyStartsInLocalDevelopment(t *testing.T) {
 		})
 	}
 }
+
+func TestFakeDiscordListensOnAllAddressesOnlyInAContainer(t *testing.T) {
+	cfg, err := Carregar(ambiente(developmentWith(map[string]string{
+		VarEndereco: "0.0.0.0:8080", VarInContainer: "true",
+	})))
+	if err != nil || cfg.Endereco != "0.0.0.0:8080" {
+		t.Fatalf("expected the container to listen on 0.0.0.0:8080, got %q and %v", cfg.Endereco, err)
+	}
+	for name, changes := range map[string]map[string]string{
+		"not in a container": {VarEndereco: "0.0.0.0:8080", VarInContainer: "false"},
+		"any address":        {VarEndereco: ":8080", VarInContainer: "true"},
+		"public address":     {VarEndereco: "0.0.0.0:8080", VarInContainer: "true", VarPublicURL: "http://fastapply.test", VarPortalURL: "http://fastapply.test"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Carregar(ambiente(developmentWith(changes)))
+			if err == nil || !strings.Contains(err.Error(), VarDiscordFake) {
+				t.Fatalf("expected an error about %s, got %v", VarDiscordFake, err)
+			}
+		})
+	}
+}
+
+func TestInContainerMustBeABoolean(t *testing.T) {
+	_, err := Carregar(ambiente(developmentWith(map[string]string{VarInContainer: "sim"})))
+	if err == nil || !strings.Contains(err.Error(), VarInContainer) {
+		t.Fatalf("expected an error about %s, got %v", VarInContainer, err)
+	}
+}
