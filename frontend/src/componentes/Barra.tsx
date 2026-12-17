@@ -1,206 +1,231 @@
 import * as m from 'motion/react-m'
 import { useMemo } from 'react'
 import { enviadasNoDia } from '@/dominio/funil'
-import { useAparencia } from '@/estado/aparencia'
-import { useAts } from '@/estado/ats'
-import { useIntegracoes, useRoboAtivo } from '@/estado/integracoes'
+import { useIntegracoes } from '@/estado/integracoes'
 import { META_DO_DIA, useLoja } from '@/estado/loja'
 import type { Rota } from '@/estado/rota'
 import { cn } from '@/lib/cn'
-import { BotaoTema } from './BotaoTema'
-import { Dica } from './Dica'
-import { Pet } from './fluid/pet/Pet'
-import { SpringSwitch } from './fluid/spring-switch/SpringSwitch'
-import { Animado, type IconeAnimado } from './icones/Animado'
-import { BotIcon } from './icones/bot'
-import { CalendarDaysIcon } from './icones/calendar-days'
-import { ChartColumnIncreasingIcon } from './icones/chart-column-increasing'
-import { HomeIcon } from './icones/home'
-import { LayersIcon } from './icones/layers'
-import { MessageCircleIcon } from './icones/message-circle'
-import { PanelLeftCloseIcon } from './icones/panel-left-close'
-import { PanelLeftOpenIcon } from './icones/panel-left-open'
-import { PlugZapIcon } from './icones/plug-zap'
-import { UserIcon } from './icones/user'
+import { Marca } from './Marca'
+import { MenuConta, usePessoa } from './MenuConta'
+import { Avatar } from './ui/Avatar'
+import { Icone, type NomeIcone } from './ui/Icone'
 
-const ITENS: { rota: Rota; nome: string; icone: IconeAnimado }[] = [
-  { rota: 'hoje', nome: 'Hoje', icone: HomeIcon },
-  { rota: 'candidaturas', nome: 'Candidaturas', icone: LayersIcon },
-  { rota: 'fila', nome: 'Fila do robô', icone: BotIcon },
-  { rota: 'agenda', nome: 'Agenda', icone: CalendarDaysIcon },
-  { rota: 'analises', nome: 'Análises', icone: ChartColumnIncreasingIcon },
-  { rota: 'mentor', nome: 'Mentor IA', icone: MessageCircleIcon },
-  { rota: 'integracoes', nome: 'Integrações', icone: PlugZapIcon },
-  { rota: 'perfil', nome: 'Perfil', icone: UserIcon },
+type Item = { rota: Rota; nome: string; icone: NomeIcone }
+
+const SECOES: { titulo: string; itens: Item[] }[] = [
+  {
+    titulo: 'Trabalho',
+    itens: [
+      { rota: 'hoje', nome: 'Hoje', icone: 'inicio' },
+      { rota: 'candidaturas', nome: 'Candidaturas', icone: 'candidaturas' },
+      { rota: 'fila', nome: 'Fila do robô', icone: 'fila' },
+      { rota: 'agenda', nome: 'Agenda', icone: 'agenda' },
+    ],
+  },
+  {
+    titulo: 'Crescer',
+    itens: [
+      { rota: 'analises', nome: 'Análises', icone: 'analises' },
+      { rota: 'mentor', nome: 'Mentor IA', icone: 'mentor' },
+    ],
+  },
+  {
+    titulo: 'Conta',
+    itens: [
+      { rota: 'integracoes', nome: 'Integrações', icone: 'integracoes' },
+      { rota: 'perfil', nome: 'Perfil', icone: 'perfil' },
+    ],
+  },
 ]
 
-function Contador({ recolhida }: { recolhida: boolean }) {
-  const total = useLoja((s) => s.fila.length + s.pendencias.length)
-  if (total === 0) return null
-  if (recolhida) return <span className="absolute top-2 left-7 hidden size-2.5 rounded-full border-2 border-cartao bg-sol lg:block" />
-  return <span className="relative ml-auto hidden rounded-full bg-sol px-2 text-[13px] font-semibold text-noite tabular-nums lg:block">{total}</span>
+/** No mobile, as telas que não têm aba abrem a partir do Perfil, então a aba Perfil fica marcada nelas. */
+const ABAS: (Item & { tambem?: Rota[] })[] = [
+  { rota: 'hoje', nome: 'Hoje', icone: 'inicio' },
+  { rota: 'candidaturas', nome: 'Quadro', icone: 'candidaturas' },
+  { rota: 'fila', nome: 'Fila', icone: 'fila' },
+  { rota: 'agenda', nome: 'Agenda', icone: 'agenda' },
+  { rota: 'perfil', nome: 'Perfil', icone: 'perfil', tambem: ['analises', 'mentor', 'integracoes'] },
+]
+
+/** Os números ao lado de cada tela. Integrações conta o que precisa de você: conta sem login ou robô desconectado. */
+function useContagens(): Partial<Record<Rota, { valor: number; alerta?: boolean }>> {
+  const candidaturas = useLoja((s) => s.candidaturas.length)
+  const fila = useLoja((s) => s.fila.length)
+  const entrevistas = useLoja((s) => s.entrevistas)
+  const contas = useIntegracoes((s) => s.contas)
+  const conectado = useIntegracoes((s) => s.roboConectado)
+  const proximas = useMemo(() => {
+    const agora = Date.now()
+    return entrevistas.filter((e) => e.inicio >= agora).length
+  }, [entrevistas])
+  const problemas = Object.values(contas).filter((c) => !c.logada).length + (conectado ? 0 : 1)
+  return {
+    candidaturas: { valor: candidaturas },
+    fila: { valor: fila },
+    agenda: { valor: proximas },
+    integracoes: { valor: problemas, alerta: true },
+  }
 }
 
-function Avatar({ className }: { className?: string }) {
-  const nome = useLoja((s) => s.perfil.nome)
-  const partes = nome.trim().split(/\s+/)
-  const iniciais = [partes[0], partes.length > 1 ? partes[partes.length - 1] : '']
-    .map((parte) => parte.charAt(0))
-    .join('')
-    .toUpperCase()
+function Contador({ valor, alerta, rotulo }: { valor: number; alerta?: boolean; rotulo: string }) {
+  if (valor === 0) return null
   return (
-    <span aria-hidden className={cn('grid size-11 shrink-0 place-items-center rounded-2xl bg-marca font-bold text-noite', className)}>
-      {iniciais || '?'}
+    <span
+      className={cn(
+        'ml-auto grid h-[22px] min-w-[22px] place-items-center rounded-full px-2 tabular-nums texto-micro-forte',
+        alerta ? 'bg-status-coral text-texto-sobre-cor' : 'bg-superficie-elevada text-texto-suave',
+      )}
+    >
+      <span aria-hidden>{valor}</span>
+      <span className="sr-only">, {rotulo}</span>
     </span>
   )
 }
 
-function ResumoUsuario() {
-  const { perfil, candidaturas } = useLoja()
-  const ats = useAts(perfil.tex)
+const DESCRICAO: Partial<Record<Rota, (n: number) => string>> = {
+  candidaturas: (n) => `${n} candidaturas`,
+  fila: (n) => `${n} vagas esperando`,
+  agenda: (n) => `${n} conversas marcadas`,
+  integracoes: (n) => `${n} ${n === 1 ? 'coisa precisa' : 'coisas precisam'} de você`,
+}
+
+/** O cartão do robô no pé da lateral: estado e quanto já foi enviado hoje. Leva para Integrações. */
+function Robo() {
+  const ligado = useLoja((s) => s.roboLigado)
+  const candidaturas = useLoja((s) => s.candidaturas)
+  const conectado = useIntegracoes((s) => s.roboConectado)
   const enviadas = useMemo(() => enviadasNoDia(candidaturas), [candidaturas])
+  const ativo = conectado && ligado
+  const titulo = !conectado ? 'Robô desconectado' : ligado ? 'Robô ligado' : 'Robô pausado'
+  return (
+    <a
+      href="#integracoes"
+      className={cn(
+        'flex flex-col gap-1.5 rounded-[20px] p-4 transition-[filter] hover:brightness-95',
+        ativo ? 'bg-marca-amarelo text-texto-sobre-cor' : 'bg-superficie-cartao text-texto-principal',
+      )}
+    >
+      <span className="flex items-center gap-2 texto-rotulo">
+        <Icone nome="fila" />
+        {titulo}
+      </span>
+      <span className={cn('texto-legenda', ativo ? 'text-texto-sobre-cor-suave' : 'text-texto-apagado')}>
+        {conectado ? `${enviadas} de ${META_DO_DIA} enviadas hoje` : 'Conecte para voltar a enviar'}
+      </span>
+      {conectado && (
+        <span aria-hidden className={cn('mt-1 h-1.5 overflow-hidden rounded-full', ativo ? 'bg-neutro-branco' : 'bg-superficie-elevada')}>
+          <span
+            className={cn('block h-full rounded-full', ativo ? 'bg-texto-sobre-cor' : 'bg-texto-apagado')}
+            style={{ width: `${Math.min(100, (enviadas / META_DO_DIA) * 100)}%` }}
+          />
+        </span>
+      )}
+    </a>
+  )
+}
+
+function Conta() {
+  const pessoa = usePessoa()
+  return (
+    <MenuConta
+      posicao="acima"
+      rotulo={`${pessoa.nome}, abrir menu da conta`}
+      gatilho={(aberto) => (
+        <span
+          className={cn(
+            'flex items-center gap-2.5 rounded-[18px] p-2.5 transition-colors',
+            aberto ? 'bg-superficie-elevada' : 'bg-superficie-cartao hover:bg-superficie-elevada',
+          )}
+        >
+          <Avatar nome={pessoa.nome} foto={pessoa.foto} />
+          <span className="min-w-0">
+            <span className="block truncate text-texto-principal texto-rotulo">{pessoa.nome}</span>
+            {pessoa.usuario && <span className="block truncate text-texto-apagado texto-detalhe">{pessoa.usuario}</span>}
+          </span>
+        </span>
+      )}
+    />
+  )
+}
+
+/** Lateral expandida (desktop) e barra de abas (mobile). */
+export function Barra({ rota }: { rota: Rota }) {
+  const contagens = useContagens()
   return (
     <>
-      <div className="flex items-center gap-3">
-        <Avatar />
-        <div className="min-w-0">
-          <p className="truncate text-base font-bold">{perfil.nome}</p>
-          <p className="truncate text-sm font-normal text-apagado">{perfil.cargo}</p>
-        </div>
-      </div>
-      <dl className="mt-4 grid grid-cols-2 gap-2">
-        <div className="rounded-2xl bg-suave p-3">
-          <dt className="text-[13px] font-normal text-apagado">Nota de ATS</dt>
-          <dd className="text-2xl font-bold tabular-nums">{ats.nota}</dd>
-        </div>
-        <div className="rounded-2xl bg-suave p-3">
-          <dt className="text-[13px] font-normal text-apagado">Enviadas hoje</dt>
-          <dd className="text-2xl font-bold tabular-nums">
-            {enviadas}
-            <span className="text-sm font-normal text-apagado"> de {META_DO_DIA}</span>
-          </dd>
-        </div>
-      </dl>
-    </>
-  )
-}
-
-function Robo({ recolhida }: { recolhida: boolean }) {
-  const ligado = useLoja((s) => s.roboLigado)
-  const alternar = useLoja((s) => s.alternarRobo)
-  const conectado = useIntegracoes((s) => s.roboConectado)
-  const ativo = useRoboAtivo()
-  const estado = !conectado ? 'Robô desconectado' : ligado ? 'Enviando a fila para você' : 'Dormindo. Nada sai agora'
-  const pet = <Pet mood={ativo ? 'idle' : 'sleepy'} follow={ativo} color="var(--marca)" />
-  if (recolhida)
-    return (
-      <Dica conteudo={estado}>
-        <a href="#integracoes" aria-label={estado} className="block size-11">
-          {pet}
+      <aside className="hidden w-[248px] shrink-0 flex-col gap-0.5 px-4 pt-6 pb-4 lg:flex">
+        <a href="#hoje" aria-label="FastApply, ir para Hoje" className="mb-0 flex items-center gap-3 px-2 pb-5">
+          <Marca />
+          <span className="text-texto-principal titulo-marca">FastApply</span>
         </a>
-      </Dica>
-    )
-  return (
-    <div className="overflow-hidden rounded-3xl bg-suave p-4">
-      <div className="w-[167px]">
-        <div className="mb-2 flex items-center gap-3">
-          <div className="size-11 shrink-0">{pet}</div>
-          <p className="text-sm leading-snug text-apagado">{estado}</p>
+        <nav aria-label="Principal" className="-mx-1 flex min-h-0 flex-col gap-0.5 overflow-y-auto px-1">
+          {SECOES.map((secao) => (
+            <div key={secao.titulo} className="flex flex-col gap-0.5">
+              <p className="px-3 pt-4 pb-2 text-texto-fraco uppercase texto-selo">{secao.titulo}</p>
+              {secao.itens.map((item) => {
+                const ativa = item.rota === rota
+                const contagem = contagens[item.rota]
+                return (
+                  <a
+                    key={item.rota}
+                    href={`#${item.rota}`}
+                    aria-current={ativa ? 'page' : undefined}
+                    className={cn(
+                      'relative flex h-11 items-center gap-3 rounded-controle px-3 transition-colors',
+                      ativa ? 'text-texto-principal texto-rotulo' : 'text-texto-apagado texto-rotulo-medio hover:text-texto-principal',
+                    )}
+                  >
+                    {ativa && <m.span layoutId="lateral-ativa" className="absolute inset-0 rounded-controle bg-superficie-cartao" />}
+                    <Icone nome={item.icone} className="relative" />
+                    <span className="relative min-w-0 flex-1 truncate">{item.nome}</span>
+                    {contagem && (
+                      <span className="relative">
+                        <Contador valor={contagem.valor} alerta={contagem.alerta} rotulo={DESCRICAO[item.rota]?.(contagem.valor) ?? String(contagem.valor)} />
+                      </span>
+                    )}
+                  </a>
+                )
+              })}
+            </div>
+          ))}
+        </nav>
+        <div className="mt-auto flex flex-col gap-2 pt-6">
+          <Robo />
+          <Conta />
         </div>
-        {conectado ? (
-          <SpringSwitch label="Robô ligado" checked={ligado} onChange={alternar} className="w-full justify-between" />
-        ) : (
-          <a href="#integracoes" className="flex min-h-11 items-center justify-center rounded-full bg-sol font-semibold text-noite">
-            Conectar
-          </a>
-        )}
-      </div>
-    </div>
-  )
-}
+      </aside>
 
-export function Barra({ rota }: { rota: Rota }) {
-  const recolhida = useAparencia((s) => s.recolhida)
-  const alternarBarra = useAparencia((s) => s.alternarBarra)
-  const { nome, cargo } = useLoja((s) => s.perfil)
-  return (
-    <aside id="barra" className="relative z-30 order-last flex flex-col border-linha bg-cartao max-lg:border-t lg:order-none lg:row-span-2 lg:border-r lg:p-4">
-      <button
-        type="button"
-        aria-label={recolhida ? 'Expandir menu' : 'Recolher menu'}
-        aria-expanded={!recolhida}
-        aria-controls="barra"
-        onClick={alternarBarra}
-        className="absolute top-5 -right-4 hidden size-8 place-items-center rounded-full border border-linha bg-cartao text-apagado transition-colors before:absolute before:-inset-1.5 hover:bg-suave hover:text-tinta lg:grid"
+      <nav
+        aria-label="Abas"
+        className="fixed inset-x-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-30 flex h-[76px] items-center justify-between rounded-[30px] bg-superficie-lateral px-1.5 py-2.5 sombra-flutuante lg:hidden"
       >
-        <Animado key={String(recolhida)} icone={recolhida ? PanelLeftOpenIcon : PanelLeftCloseIcon} className="size-4" />
-      </button>
-      <a
-        href="#hoje"
-        aria-label="FastApply, ir para Hoje"
-        className="mb-6 hidden items-center gap-2.5 overflow-hidden px-1.5 pt-1 text-xl font-bold tracking-tight lg:flex"
-      >
-        <svg viewBox="0 0 120 120" className="size-8 shrink-0" aria-hidden>
-          <rect width="120" height="120" rx="36" fill="var(--marca)" />
-          <path d="M66 20L30 68h24l-6 32 42-50H64z" fill="var(--sol)" />
-        </svg>
-        <span className={cn('transition-opacity', recolhida && 'opacity-0')}>FastApply</span>
-      </a>
-      <nav aria-label="Principal" className="flex justify-between px-1 pb-[env(safe-area-inset-bottom)] lg:flex-col lg:gap-1 lg:px-0">
-        {ITENS.map(({ rota: destino, nome: titulo, icone }) => {
-          const ativa = destino === rota
+        {ABAS.map((aba) => {
+          const ativa = aba.rota === rota || (aba.tambem?.includes(rota) ?? false)
+          const fila = aba.rota === 'fila' ? (contagens.fila?.valor ?? 0) : 0
           return (
-            <Dica key={destino} conteudo={titulo} desligada={!recolhida} className="flex-1 lg:flex-none">
-              <a
-                href={`#${destino}`}
-                aria-label={titulo}
-                aria-current={ativa ? 'page' : undefined}
-                className={cn(
-                  'relative flex h-14 items-center justify-center gap-3 rounded-2xl text-[15px] font-medium transition-colors lg:h-11 lg:justify-start lg:px-3 lg:[@media(max-height:700px)]:h-9',
-                  ativa ? 'text-tinta' : 'text-apagado hover:text-tinta',
+            <a
+              key={aba.rota}
+              href={`#${aba.rota}`}
+              aria-current={ativa ? 'page' : undefined}
+              className={cn(
+                'relative flex h-14 flex-1 flex-col items-center justify-center gap-1.5 rounded-[22px] transition-colors',
+                ativa ? 'text-texto-principal texto-micro-forte' : 'text-texto-fraco texto-micro',
+              )}
+            >
+              <span className="relative">
+                <Icone nome={aba.icone} className={ativa ? 'text-texto-principal' : 'text-texto-apagado'} />
+                {fila > 0 && (
+                  <span className="absolute -top-2 left-3.5 rounded-full bg-marca-rosa px-1.5 py-0.5 text-texto-sobre-cor tabular-nums texto-selo">
+                    <span aria-hidden>{fila}</span>
+                    <span className="sr-only">, {fila} vagas esperando</span>
+                  </span>
                 )}
-              >
-                {ativa && <m.span layoutId="nav-ativa" className="absolute inset-x-1 inset-y-1.5 rounded-2xl bg-suave lg:inset-0" />}
-                <Animado icone={icone} className={cn('relative', ativa && '[&_svg]:stroke-[2.4]')} />
-                <span className={cn('relative hidden min-w-0 overflow-hidden whitespace-nowrap transition-opacity lg:block', recolhida && 'opacity-0')}>
-                  {titulo}
-                </span>
-                {destino === 'fila' && <Contador recolhida={recolhida} />}
-              </a>
-            </Dica>
+              </span>
+              {aba.nome}
+            </a>
           )
         })}
       </nav>
-      <div className="mt-auto hidden flex-col gap-3 lg:flex">
-        <Robo recolhida={recolhida} />
-        <div className={cn('flex gap-1', recolhida ? 'flex-col-reverse' : 'items-center')}>
-          <Dica
-            id="resumo-usuario"
-            conteudo={<ResumoUsuario />}
-            className="min-w-0 flex-1"
-            classeDica={cn(
-              'top-auto w-[300px] origin-bottom-left translate-y-0 rounded-3xl p-4 whitespace-normal',
-              recolhida ? 'bottom-0' : 'bottom-full left-0 mb-3 ml-0',
-            )}
-          >
-            <a
-              href="#perfil"
-              aria-label={`${nome}, abrir perfil`}
-              aria-describedby="resumo-usuario"
-              className="flex items-center gap-3 rounded-2xl transition-colors hover:bg-suave"
-            >
-              <Avatar />
-              {!recolhida && (
-                <span className="min-w-0 pr-2">
-                  <span className="block truncate text-sm font-semibold">{nome}</span>
-                  <span className="block truncate text-[13px] text-apagado">{cargo}</span>
-                </span>
-              )}
-            </a>
-          </Dica>
-          <BotaoTema />
-        </div>
-      </div>
-    </aside>
+    </>
   )
 }

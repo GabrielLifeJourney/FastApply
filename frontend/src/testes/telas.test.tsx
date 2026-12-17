@@ -76,7 +76,7 @@ describe('telas', () => {
   it('nova candidatura pede os campos', async () => {
     montar(<FormularioNova />)
     await userEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
-    expect(screen.getByText('Escreva o nome da empresa.')).toBeInTheDocument()
+    expect(screen.getByText(/Escreva o nome da empresa\./)).toBeInTheDocument()
     expect(useLoja.getState().candidaturas).toHaveLength(inicial.candidaturas.length)
   })
   it('a lista não desenha tudo de uma vez', () => {

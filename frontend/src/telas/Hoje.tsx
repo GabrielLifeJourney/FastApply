@@ -1,183 +1,165 @@
-import { Puzzle } from 'lucide-react'
-import { Animado } from '@/componentes/icones/Animado'
-import { ArrowRightIcon } from '@/componentes/icones/arrow-right'
-import { CalendarDaysIcon } from '@/componentes/icones/calendar-days'
-import { KeyIcon } from '@/componentes/icones/key'
-import { WindIcon } from '@/componentes/icones/wind'
 import * as m from 'motion/react-m'
 import { useMemo } from 'react'
-import { LogoEmpresa } from '@/componentes/Empresa'
-import { Fluxo } from '@/componentes/Fluxo'
-import { ProgressRing } from '@/componentes/fluid/progress-ring/ProgressRing'
-import { SpringButton } from '@/componentes/fluid/spring-button/SpringButton'
-import { faixaDaNota } from '@/dominio/ats'
-import { alcancePorEtapa, DIAS_SEM_RESPOSTA, enviadasNoDia, semResposta } from '@/dominio/funil'
-import { CONTAS_DO_ROBO } from '@/dominio/robo'
-import { useAts } from '@/estado/ats'
-import { useIntegracoes } from '@/estado/integracoes'
+import { OndeEstao, Ritmo } from '@/componentes/Graficos'
+import { plural, type Tarefa, useTarefas } from '@/componentes/resumo'
+import { Botao } from '@/componentes/ui/Botao'
+import { CartaoNumero, Painel } from '@/componentes/ui/Bloco'
+import { Etapa } from '@/componentes/ui/Etapa'
+import { avancou, DIAS_SEM_RESPOSTA, enviadasNoDia } from '@/dominio/funil'
+import type { Candidatura, Entrevista } from '@/dominio/tipos'
 import { META_DO_DIA, useLoja } from '@/estado/loja'
 import { irPara } from '@/estado/rota'
 import { useTela } from '@/estado/tela'
-import { DIA, diaPorExtenso, haQuanto, hora } from '@/lib/datas'
+import { DIA } from '@/lib/datas'
+import { duracao, quando } from '@/lib/formato'
 
-const RECENTES = 5
-const plural = (n: number, um: string, muitos: string) => `${n} ${n === 1 ? um : muitos}`
+const CONVERSAS = 4
+const porcento = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
 
 export default function Hoje() {
-  const { candidaturas, entrevistas, pendencias, perfil, arquivar } = useLoja()
-  const abrir = useTela((s) => s.abrir)
-  const { contas, roboConectado } = useIntegracoes()
-  const vencidas = roboConectado ? CONTAS_DO_ROBO.filter((conta) => !contas[conta].logada) : []
-  const ats = useAts(perfil.tex)
-  const alcance = useMemo(() => alcancePorEtapa(candidaturas), [candidaturas])
+  const { candidaturas, entrevistas, fila } = useLoja()
   const enviadasHoje = useMemo(() => enviadasNoDia(candidaturas), [candidaturas])
-  const paradas = useMemo(() => candidaturas.filter((c) => semResposta(c)).map((c) => c.id), [candidaturas])
+  const ativas = useMemo(() => candidaturas.filter((c) => !c.arquivada && c.etapa !== 'recusada'), [candidaturas])
+  const responderam = useMemo(() => {
+    const vivas = candidaturas.filter((c) => !c.arquivada)
+    return { total: vivas.length, sim: vivas.filter(avancou).length }
+  }, [candidaturas])
   const porId = useMemo(() => new Map(candidaturas.map((c) => [c.id, c])), [candidaturas])
   const agora = Date.now()
-  const naSemana = entrevistas.filter((e) => e.inicio > agora && e.inicio < agora + 7 * DIA)
-  const proxima = entrevistas.find((e) => e.inicio > agora)
-  const empresaProxima = proxima && porId.get(proxima.candidaturaId)
+  const futuras = entrevistas.filter((e) => e.inicio > agora)
+  const naSemana = futuras.filter((e) => e.inicio < agora + 7 * DIA)
+  const faltam = META_DO_DIA - enviadasHoje
 
   return (
-    <div className="mx-auto grid max-w-[1240px] gap-4 px-4 pt-1 pb-10 lg:grid-cols-3 lg:px-8">
-      <section className="grid gap-8 overflow-hidden rounded-[32px] bg-marca p-5 text-noite sm:p-8 lg:col-span-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="flex flex-col items-start justify-between gap-6">
-          <h1 className="text-[clamp(32px,4.6vw,56px)] leading-[1.04] font-bold">
-            {naSemana.length > 0
-              ? `Você tem ${plural(naSemana.length, 'entrevista', 'entrevistas')} nos próximos 7 dias`
-              : 'Semana livre. Bora encher a agenda'}
-          </h1>
-          <SpringButton className="bg-noite! text-white!" onClick={() => irPara('agenda')}>
-            Ver agenda
-          </SpringButton>
+    <div className="grid gap-3 px-4 pb-8 lg:px-8">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <CartaoNumero
+          cor="ciano"
+          titulo="Enviadas hoje"
+          texto={faltam > 0 ? `Faltam ${faltam} para a meta` : 'Meta do dia batida'}
+          valor={enviadasHoje}
+          href="#candidaturas"
+          className="max-xl:col-span-2"
+        />
+        <CartaoNumero
+          cor="lima"
+          titulo="Responderam"
+          texto={`${responderam.sim} de ${responderam.total} candidaturas`}
+          valor={porcento.format(responderam.total === 0 ? 0 : responderam.sim / responderam.total)}
+          href="#analises"
+        />
+        <CartaoNumero cor="rosa" titulo="Entrevistas" texto="nos próximos 7 dias" valor={naSemana.length} href="#agenda" />
+        <CartaoNumero cor="violeta" titulo="Na fila do robô" texto="esperando sua decisão" valor={fila.length} href="#fila" className="max-xl:col-span-2" />
+      </div>
+
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_372px]">
+        <div className="grid min-w-0 gap-3">
+          <Ritmo candidaturas={candidaturas} titulo="Seu ritmo" texto="Envios nos últimos 14 dias" total />
+          <div className="grid gap-3 md:grid-cols-2">
+            <PrecisaDeVoce />
+            <OndeEstao candidaturas={candidaturas} texto={`${ativas.length} ativas`} />
+          </div>
         </div>
-        <Fluxo alcance={alcance} />
-      </section>
-
-      <section className="cartao tom-marca flex flex-col items-center gap-5 p-6 text-center sm:flex-row sm:text-left lg:flex-col lg:justify-center lg:text-center">
-        <ProgressRing label="da meta de hoje" value={enviadasHoje} max={META_DO_DIA} size={168} locale="pt-BR" />
-        <div>
-          <h2 className="text-xl font-bold">{enviadasHoje >= META_DO_DIA ? 'Meta batida!' : `Faltam ${META_DO_DIA - enviadasHoje} para a meta`}</h2>
-          <p className="mt-1 text-apagado">
-            {enviadasHoje} de {META_DO_DIA} candidaturas enviadas hoje.
-          </p>
-        </div>
-      </section>
-
-      <section className="cartao p-6 lg:col-span-2">
-        <h2 className="mb-4 text-xl font-bold">Precisa de você</h2>
-        <ul className="grid gap-2">
-          {proxima && empresaProxima && (
-            <Tarefa
-              icone={<Animado icone={CalendarDaysIcon} className="size-5" />}
-              titulo={`${proxima.titulo} na ${empresaProxima.empresa}`}
-              texto={`${diaPorExtenso(proxima.inicio)}, às ${hora(proxima.inicio)}`}
-              acao="Preparar"
-              onClick={(e) => abrir({ tipo: 'candidatura', id: proxima.candidaturaId }, e.currentTarget)}
-            />
-          )}
-          {vencidas.map((conta) => (
-            <Tarefa
-              key={conta}
-              icone={<Animado icone={KeyIcon} className="size-5" />}
-              titulo={`O login da ${conta} venceu`}
-              texto="O robô parou de enviar por lá até você entrar de novo."
-              acao="Arrumar"
-              onClick={() => irPara('integracoes')}
-            />
-          ))}
-          {pendencias.length > 0 && (
-            <Tarefa
-              icone={<Puzzle className="size-5 shrink-0" aria-hidden />}
-              titulo={`${plural(pendencias.length, 'vaga parou', 'vagas pararam')} no captcha`}
-              texto="As respostas já estão prontas. Falta só o teste de humano."
-              acao="Resolver"
-              onClick={() => irPara('fila')}
-            />
-          )}
-          {paradas.length > 0 && (
-            <Tarefa
-              icone={<Animado icone={WindIcon} className="size-5" />}
-              titulo={`${paradas.length} sem resposta há mais de ${DIAS_SEM_RESPOSTA} dias`}
-              texto="Arquive para ver só o que ainda está vivo."
-              acao="Arquivar"
-              onClick={() => arquivar(paradas)}
-            />
-          )}
-        </ul>
-      </section>
-
-      <section className="cartao p-6 lg:col-span-2">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xl font-bold">Últimas enviadas</h2>
-          <a href="#candidaturas" className="flex min-h-11 items-center gap-1.5 text-sm font-semibold">
-            Ver todas <Animado icone={ArrowRightIcon} className="size-4" />
-          </a>
-        </div>
-        <ul>
-          {candidaturas.slice(0, RECENTES).map((c) => (
-            <m.li key={c.id} layout initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }}>
-              <button
-                type="button"
-                onClick={(e) => abrir({ tipo: 'candidatura', id: c.id }, e.currentTarget)}
-                className="-mx-3 flex w-[calc(100%+24px)] items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-suave"
-              >
-                <LogoEmpresa nome={c.empresa} />
-                <span className="min-w-0 flex-1">
-                  <b className="block truncate font-semibold">{c.empresa}</b>
-                  <span className="block truncate text-sm text-apagado">{c.cargo}</span>
-                </span>
-                <span className="text-right text-sm text-apagado">
-                  {haQuanto(c.enviadaEm)}
-                  <br />
-                  {hora(c.enviadaEm)}
-                </span>
-              </button>
-            </m.li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="flex flex-col rounded-3xl bg-[light-dark(var(--noite),var(--cartao))] p-6 text-[#f5f5f5]">
-        <h2 className="text-xl font-bold">Nota de ATS</h2>
-        <p className="mt-1 text-sm text-[#b5b5b5]">O quanto os robôs das empresas entendem seu currículo.</p>
-        <p className="my-5 text-[72px] leading-none font-bold tracking-tighter text-sol tabular-nums">{ats.nota}</p>
-        <p className="mb-5">
-          {ats.vazio
-            ? 'Cole seu currículo no Perfil para ver a nota.'
-            : `${faixaDaNota(ats.nota)}.${ats.lacunas[0] ? ` O maior gap é ${ats.lacunas[0].palavra}.` : ''}`}
-        </p>
-        <SpringButton className="mt-auto bg-sol! text-noite!" onClick={() => irPara(ats.vazio ? 'perfil' : 'mentor')}>
-          {ats.vazio ? 'Colar currículo' : 'Falar com o mentor'}
-        </SpringButton>
-      </section>
+        <Conversas entrevistas={futuras.slice(0, CONVERSAS)} porId={porId} />
+      </div>
     </div>
   )
 }
 
-function Tarefa({
-  icone,
-  titulo,
-  texto,
-  acao,
-  onClick,
-}: {
-  icone: React.ReactNode
-  titulo: string
-  texto: string
-  acao: string
-  onClick: React.MouseEventHandler<HTMLButtonElement>
-}) {
+function PrecisaDeVoce() {
+  const tarefas = useTarefas()
+  const arquivar = useLoja((s) => s.arquivar)
+  const acao = (t: Tarefa) => {
+    if (t.tipo === 'login') return { titulo: `O login da ${t.conta} venceu`, texto: 'Robô parado por lá', botao: 'Arrumar', fazer: () => irPara('integracoes') }
+    if (t.tipo === 'captcha')
+      return {
+        titulo: `${plural(t.total, 'vaga parou', 'vagas pararam')} no captcha`,
+        texto: 'Só falta o teste',
+        botao: 'Resolver',
+        fazer: () => irPara('fila'),
+      }
+    return {
+      titulo: `${t.ids.length} sem resposta`,
+      texto: `Há mais de ${DIAS_SEM_RESPOSTA} dias`,
+      botao: 'Arquivar',
+      fazer: () => arquivar(t.ids),
+    }
+  }
   return (
-    <m.li layout data-animar className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-suave p-4">
-      {icone}
-      <div className="min-w-[180px] flex-1">
-        <p className="font-semibold">{titulo}</p>
-        <p className="text-sm text-apagado">{texto}</p>
+    <Painel>
+      <h2 className="text-texto-principal titulo-card">Precisa de você</h2>
+      {tarefas.length === 0 ? (
+        <p className="mt-4 text-texto-apagado texto-corpo">Nada esperando. O robô segue sozinho.</p>
+      ) : (
+        <ul className="mt-4 grid gap-3">
+          {tarefas.map((t, i) => {
+            const { titulo, texto, botao, fazer } = acao(t)
+            return (
+              <m.li key={titulo} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-3">
+                <span className="min-w-0 flex-1">
+                  <b className="block text-texto-principal texto-rotulo">{titulo}</b>
+                  <span className="block text-texto-apagado texto-detalhe">{texto}</span>
+                </span>
+                <Botao tipo={i === 0 ? 'claro' : 'escuro'} tamanho="p" onClick={fazer}>
+                  {botao}
+                </Botao>
+              </m.li>
+            )
+          })}
+        </ul>
+      )}
+    </Painel>
+  )
+}
+
+function Conversas({ entrevistas, porId }: { entrevistas: Entrevista[]; porId: Map<string, Candidatura> }) {
+  const abrir = useTela((s) => s.abrir)
+  return (
+    <section aria-labelledby="titulo-conversas" className="flex min-w-0 flex-col gap-3">
+      <div className="flex items-center justify-between px-1 pt-1">
+        <h2 id="titulo-conversas" className="text-texto-principal titulo-card">
+          Próximas conversas
+        </h2>
+        <a href="#agenda" className="rounded-full px-3 py-1.5 text-texto-principal texto-botao hover:bg-superficie-cartao">
+          Agenda
+        </a>
       </div>
-      <SpringButton onClick={onClick} className="max-sm:w-full">
-        {acao}
-      </SpringButton>
-    </m.li>
+      {entrevistas.length === 0 && (
+        <Painel>
+          <p className="text-texto-apagado texto-corpo">Nenhuma conversa marcada.</p>
+        </Painel>
+      )}
+      <ol className="grid gap-3">
+        {entrevistas.map((e, i) => {
+          const c = porId.get(e.candidaturaId)
+          if (!c) return null
+          const primeira = i === 0
+          return (
+            <m.li
+              key={e.id}
+              initial={{ opacity: 0, x: 12 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: i * 0.05 }}
+              className="flex flex-col gap-2 rounded-[22px] bg-superficie-cartao p-[18px]"
+            >
+              <b className="text-texto-principal texto-corpo-forte">{c.empresa}</b>
+              <Etapa etapa={c.etapa} className="self-start" />
+              <div className="flex items-end justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block truncate text-texto-apagado texto-detalhe">
+                    {e.titulo} · {duracao(e.minutos)}
+                  </span>
+                  <span className={primeira ? 'text-marca-rosa texto-rotulo' : 'text-texto-principal texto-rotulo'}>{quando(e.inicio)}</span>
+                </span>
+                <Botao tipo={primeira ? 'primario' : 'claro'} tamanho="p" onClick={(ev) => abrir({ tipo: 'candidatura', id: c.id }, ev.currentTarget)}>
+                  {primeira ? 'Preparar' : 'Ver'}
+                  <span className="sr-only"> conversa com {c.empresa}</span>
+                </Botao>
+              </div>
+            </m.li>
+          )
+        })}
+      </ol>
+    </section>
   )
 }

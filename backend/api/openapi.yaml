@@ -8,6 +8,7 @@ tags:
   - name: Login
   - name: Conta
   - name: Candidaturas
+  - name: Entrevistas
   - name: Serviço
 paths:
   /healthz:
@@ -521,8 +522,305 @@ paths:
           $ref: '#/components/responses/ValidacaoFalhou'
         '500':
           $ref: '#/components/responses/ErroInterno'
+  /v1/applications/{id}/interviews:
+    parameters:
+      - $ref: '#/components/parameters/Candidatura'
+    get:
+      tags: [Entrevistas]
+      operationId: listarEntrevistasDaCandidatura
+      summary: Lista as entrevistas de uma candidatura
+      description: Todas, canceladas incluídas, em ordem de início.
+      security:
+        - sessao: []
+      responses:
+        '200':
+          description: As entrevistas da candidatura. Vem vazia quando ela não tem nenhuma.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Entrevista'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '404':
+          $ref: '#/components/responses/CandidaturaNaoEncontrada'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/interviews:
+    get:
+      tags: [Entrevistas]
+      operationId: listarEntrevistasDoPeriodo
+      summary: Lista as entrevistas de um período
+      description: |
+        Entra toda entrevista com alguma parte no período: começa antes de `ate` e termina depois de `de`. Uma
+        entrevista das 23:30 às 00:30 aparece no dia em que começa e no seguinte. Vêm em ordem de início.
+      security:
+        - sessao: []
+      parameters:
+        - name: de
+          in: query
+          required: true
+          description: Começo do período, incluído.
+          schema:
+            $ref: '#/components/schemas/Momento'
+        - name: ate
+          in: query
+          required: true
+          description: Fim do período, excluído. Maior que `de`, e no máximo 366 dias depois.
+          schema:
+            $ref: '#/components/schemas/Momento'
+        - name: incluirCanceladas
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: pagina
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000000
+            default: 1
+        - name: limite
+          in: query
+          description: Quantas vêm em cada página.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+      responses:
+        '200':
+          description: Uma página do período. Vem vazia quando nada cabe nele ou a página passa da última.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListaEntrevistas'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+    post:
+      tags: [Entrevistas]
+      operationId: marcarEntrevista
+      summary: Marca uma entrevista
+      description: |
+        A entrevista fica na candidatura, que não muda: nem a etapa, nem o histórico. Os espaços nas pontas do
+        `titulo` são tirados, e os campos que a API gera são ignorados.
+
+        Gere uma `Idempotency-Key` por envio e repita a mesma, com os mesmos dados, ao tentar de novo: a API devolve
+        a entrevista que já existe, como está agora, sem criar outra.
+      security:
+        - sessao: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NovaEntrevista'
+      responses:
+        '201':
+          description: Entrevista marcada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entrevista'
+        '200':
+          description: Este envio já tinha chegado. Devolve a entrevista como está agora.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entrevista'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '409':
+          description: A `Idempotency-Key` já foi usada com outros dados.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                type: about:blank
+                title: Conflict
+                status: 409
+                detail: Este código de envio já foi usado em outra entrevista.
+                codigo: conflito
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          description: |
+            Um ou mais campos estão errados. Nada foi salvo. Uma candidatura de outra conta, que não existe ou com
+            id malformado recebe a mesma resposta, citando `candidaturaId`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                type: about:blank
+                title: Unprocessable Entity
+                status: 422
+                detail: Confira os campos e tente de novo.
+                codigo: validacao_falhou
+                campos:
+                  - campo: minutos
+                    mensagem: Use um número inteiro de 5 a 480.
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/interviews/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Entrevista'
+    get:
+      tags: [Entrevistas]
+      operationId: verEntrevista
+      summary: Mostra uma entrevista
+      description: Mostra também uma entrevista cancelada.
+      security:
+        - sessao: []
+      responses:
+        '200':
+          description: A entrevista.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entrevista'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '404':
+          $ref: '#/components/responses/EntrevistaNaoEncontrada'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+    patch:
+      tags: [Entrevistas]
+      operationId: remarcarEntrevista
+      summary: Remarca uma entrevista
+      description: |
+        Troca o `titulo`, o `inicio`, os `minutos` e o `fuso`, conferidos como ao marcar. A entrevista continua na
+        mesma candidatura: um `candidaturaId` no corpo é ignorado. Mandar os valores que já estão lá não muda nada,
+        nem a `atualizadaEm`. Uma entrevista cancelada não é remarcada: desfaça o cancelamento antes.
+      security:
+        - sessao: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [titulo, inicio, minutos, fuso, atualizadaEm]
+              properties:
+                titulo:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  example: Conversa com RH
+                inicio:
+                  $ref: '#/components/schemas/Momento'
+                  description: O instante em que começa, de 2000 até dois anos a partir de hoje.
+                minutos:
+                  $ref: '#/components/schemas/Minutos'
+                fuso:
+                  $ref: '#/components/schemas/Fuso'
+                atualizadaEm:
+                  $ref: '#/components/schemas/VersaoEntrevista'
+      responses:
+        '200':
+          description: A entrevista como ficou.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entrevista'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/EntrevistaNaoEncontrada'
+        '409':
+          $ref: '#/components/responses/EntrevistaMudou'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/interviews/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Entrevista'
+    patch:
+      tags: [Entrevistas]
+      operationId: cancelarEntrevista
+      summary: Cancela ou desfaz o cancelamento
+      description: |
+        Uma entrevista cancelada sai da consulta por período, mas continua em `GET /v1/interviews/{id}` e na
+        candidatura. Desfazer o cancelamento a traz de volta com o mesmo horário. Pedir o valor atual não muda nada,
+        nem a `atualizadaEm`.
+      security:
+        - sessao: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cancelada, atualizadaEm]
+              properties:
+                cancelada:
+                  type: boolean
+                atualizadaEm:
+                  $ref: '#/components/schemas/VersaoEntrevista'
+      responses:
+        '200':
+          description: A entrevista como ficou.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entrevista'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/EntrevistaNaoEncontrada'
+        '409':
+          $ref: '#/components/responses/EntrevistaMudou'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
 components:
   parameters:
+    Entrevista:
+      name: id
+      in: path
+      required: true
+      description: O `id` da entrevista.
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Código único do envio, como um UUID. Vale para sempre, dentro da conta.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+        pattern: '^[!-~]+$'
+        example: 6f1c2d8e-3b7a-4c55-9a0e-2f4d1b6c8e90
     Candidatura:
       name: id
       in: path
@@ -644,6 +942,87 @@ components:
       format: int64
       description: A `atualizadaEm` da candidatura que está na tela. Se já for outra, a API responde 409 e não muda nada.
       example: 1797000000000
+    VersaoEntrevista:
+      type: integer
+      format: int64
+      description: A `atualizadaEm` da entrevista que está na tela. Se já for outra, a API responde 409 e não muda nada.
+      example: 1797000000000
+    Fuso:
+      type: string
+      description: Nome IANA do fuso em que a pessoa marcou, como `America/Sao_Paulo` ou `UTC`. Diz como mostrar o horário; o instante é o `inicio`.
+      example: America/Sao_Paulo
+    Minutos:
+      type: integer
+      minimum: 5
+      maximum: 480
+      example: 45
+    NovaEntrevista:
+      type: object
+      required: [candidaturaId, titulo, inicio, minutos, fuso]
+      properties:
+        candidaturaId:
+          type: string
+          format: uuid
+          description: Uma candidatura da própria conta, mesmo arquivada ou recusada. Não muda depois.
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Conversa com RH
+        inicio:
+          $ref: '#/components/schemas/Momento'
+          description: O instante em que começa, de 2000 até dois anos a partir de hoje. Pode estar no passado.
+        minutos:
+          $ref: '#/components/schemas/Minutos'
+        fuso:
+          $ref: '#/components/schemas/Fuso'
+    Entrevista:
+      type: object
+      additionalProperties: false
+      required: [id, candidaturaId, titulo, inicio, minutos, fuso, cancelada, atualizadaEm]
+      properties:
+        id:
+          type: string
+          format: uuid
+        candidaturaId:
+          type: string
+          format: uuid
+        titulo:
+          type: string
+          example: Conversa com RH
+        inicio:
+          $ref: '#/components/schemas/Momento'
+        minutos:
+          $ref: '#/components/schemas/Minutos'
+        fuso:
+          $ref: '#/components/schemas/Fuso'
+        cancelada:
+          type: boolean
+          description: Uma entrevista cancelada some da consulta por período, mas continua na candidatura.
+        atualizadaEm:
+          $ref: '#/components/schemas/Momento'
+    ListaEntrevistas:
+      type: object
+      additionalProperties: false
+      required: [dados, pagina, limite, quantidade, total, totalPaginas]
+      properties:
+        dados:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Entrevista'
+        pagina:
+          type: integer
+        limite:
+          type: integer
+        quantidade:
+          type: integer
+          description: Quantas vieram nesta página.
+        total:
+          type: integer
+          description: Quantas existem no período, em todas as páginas.
+        totalPaginas:
+          type: integer
     NovaCandidatura:
       type: object
       required: [empresa, cargo, plataforma]
@@ -801,6 +1180,18 @@ components:
             status: 404
             detail: Esta candidatura não existe.
             codigo: nao_encontrado
+    EntrevistaNaoEncontrada:
+      description: Não existe, ou é de outra conta.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            detail: Esta entrevista não existe.
+            codigo: nao_encontrado
     CandidaturaMudou:
       description: A candidatura mudou depois da `atualizadaEm` enviada. Nada foi salvo; busque de novo antes de repetir.
       content:
@@ -812,6 +1203,20 @@ components:
             title: Conflict
             status: 409
             detail: Esta candidatura mudou depois que você abriu. Recarregue para ver como ela está.
+            codigo: conflito
+    EntrevistaMudou:
+      description: |
+        A entrevista mudou depois da `atualizadaEm` enviada, ou está cancelada e o pedido é para remarcar. Nada foi
+        salvo; busque de novo antes de repetir.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            detail: Esta entrevista mudou depois que você abriu. Recarregue para ver como ela está.
             codigo: conflito
     SemSessao:
       description: Sem sessão, ou com sessão vencida ou encerrada.
