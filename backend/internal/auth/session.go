@@ -43,6 +43,9 @@ func (a *Auth) requireSession(next http.HandlerFunc) http.Handler {
 			a.fail(w, r, err)
 			return
 		}
+		if !a.limitRequests(w, r, "conta:"+session.AccountID) {
+			return
+		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, session)))
 	}))
 }

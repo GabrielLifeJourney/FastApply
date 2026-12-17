@@ -18,6 +18,8 @@ const (
 	VarPortalURL           = "PORTAL_URL"
 	VarDatabaseURL         = "BANCO_URL"
 	VarProxies             = "API_PROXIES"
+	VarReadLimit           = "API_LIMITE_LEITURAS"
+	VarWriteLimit          = "API_LIMITE_ESCRITAS"
 	VarDiscordClientID     = "DISCORD_CLIENT_ID"
 	VarDiscordClientSecret = "DISCORD_CLIENT_SECRET"
 	VarDiscordServerID     = "DISCORD_SERVIDOR_ID"
@@ -42,7 +44,10 @@ type Config struct {
 	DatabaseURL string
 	// Proxies is how many proxies of ours stand between the internet and the API.
 	Proxies int
-	Discord Discord
+	// ReadLimit and WriteLimit are requests per minute per account. Zero keeps the default.
+	ReadLimit  int
+	WriteLimit int
+	Discord    Discord
 }
 
 type Discord struct {
@@ -120,6 +125,16 @@ func Carregar(buscar func(string) (string, bool)) (Config, error) {
 		cfg.Proxies = count
 	} else if environment == production {
 		obrigatoria(VarProxies)
+	}
+
+	for name, limit := range map[string]*int{VarReadLimit: &cfg.ReadLimit, VarWriteLimit: &cfg.WriteLimit} {
+		if raw, _ := buscar(name); raw != "" {
+			count, err := strconv.Atoi(raw)
+			if err != nil || count < 1 {
+				reject("a variável %s deve ser um número inteiro, a partir de 1", name)
+			}
+			*limit = count
+		}
 	}
 
 	if fake, _ := buscar(VarDiscordFake); fake != "" {

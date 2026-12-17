@@ -13,6 +13,7 @@ const (
 	NotFound        Code = "nao_encontrado"
 	OriginRefused   Code = "origem_recusada"
 	TooManyAttempts Code = "muitas_tentativas"
+	TooManyRequests Code = "muitos_pedidos"
 	Internal        Code = "erro_interno"
 	InvalidRequest  Code = "dados_invalidos"
 	InvalidFields   Code = "validacao_falhou"

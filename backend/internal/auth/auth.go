@@ -30,6 +30,8 @@ type Config struct {
 	PortalURL *url.URL
 	// Proxies is how many proxies of ours add themselves to X-Forwarded-For.
 	Proxies int
+	// Limits caps requests per minute. Zero values take DefaultLimits.
+	Limits Limits
 }
 
 type Auth struct {
@@ -40,11 +42,20 @@ type Auth struct {
 	proxies  int
 	cookies  cookieJar
 	attempts *attempts
+	requests *requests
+	limits   Limits
 	sameSite func(http.Handler) http.Handler
 	log      *slog.Logger
 }
 
 func New(cfg Config, provider Provider, pool *pgxpool.Pool, log *slog.Logger) *Auth {
+	limits := cfg.Limits
+	if limits.Reads <= 0 {
+		limits.Reads = DefaultLimits.Reads
+	}
+	if limits.Writes <= 0 {
+		limits.Writes = DefaultLimits.Writes
+	}
 	return &Auth{
 		provider: provider,
 		pool:     pool,
@@ -53,6 +64,8 @@ func New(cfg Config, provider Provider, pool *pgxpool.Pool, log *slog.Logger) *A
 		proxies:  cfg.Proxies,
 		cookies:  cookieJar{secure: cfg.PublicURL.Scheme == "https"},
 		attempts: newAttempts(time.Now),
+		requests: newRequests(time.Now),
+		limits:   limits,
 		sameSite: trustedOrigins(cfg.PublicURL, cfg.PortalURL),
 		log:      log,
 	}
@@ -60,8 +73,8 @@ func New(cfg Config, provider Provider, pool *pgxpool.Pool, log *slog.Logger) *A
 
 func (a *Auth) Routes() []servidor.Route {
 	return []servidor.Route{
-		{Pattern: "GET /v1/auth/discord", Handler: a.limitAttempts(a.start)},
-		{Pattern: "GET " + CallbackPath, Handler: a.limitAttempts(a.callback)},
+		{Pattern: "GET /v1/auth/discord", Handler: a.limitOrigin(a.limitAttempts(a.start))},
+		{Pattern: "GET " + CallbackPath, Handler: a.limitOrigin(a.limitAttempts(a.callback))},
 		{Pattern: "POST /v1/auth/logout", Handler: a.sameSite(a.requireSession(a.logout))},
 		{Pattern: "GET /v1/account", Handler: a.requireSession(a.account)},
 		{Pattern: "GET /v1/sessions", Handler: a.requireSession(a.listSessions)},
