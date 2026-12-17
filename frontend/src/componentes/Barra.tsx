@@ -76,7 +76,9 @@ function Contador({ valor, alerta, rotulo }: { valor: number; alerta?: boolean; 
         alerta ? 'bg-status-coral text-texto-sobre-cor' : 'bg-superficie-elevada text-texto-suave',
       )}
     >
-      <span aria-hidden>{valor}</span>
+      <m.span key={valor} aria-hidden initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
+        {valor}
+      </m.span>
       <span className="sr-only">, {rotulo}</span>
     </span>
   )
@@ -166,10 +168,13 @@ export function Barra({ rota }: { rota: Rota }) {
                 const ativa = item.rota === rota
                 const contagem = contagens[item.rota]
                 return (
-                  <a
+                  <m.a
                     key={item.rota}
                     href={`#${item.rota}`}
                     aria-current={ativa ? 'page' : undefined}
+                    initial={false}
+                    animate={ativa ? 'pulso' : 'parado'}
+                    whileHover="pulso"
                     className={cn(
                       'relative flex h-11 items-center gap-3 rounded-controle px-3 transition-colors',
                       ativa ? 'text-texto-principal texto-rotulo' : 'text-texto-apagado texto-rotulo-medio hover:text-texto-principal',
@@ -183,7 +188,7 @@ export function Barra({ rota }: { rota: Rota }) {
                         <Contador valor={contagem.valor} alerta={contagem.alerta} rotulo={DESCRICAO[item.rota]?.(contagem.valor) ?? String(contagem.valor)} />
                       </span>
                     )}
-                  </a>
+                  </m.a>
                 )
               })}
             </div>
@@ -203,10 +208,12 @@ export function Barra({ rota }: { rota: Rota }) {
           const ativa = aba.rota === rota || (aba.tambem?.includes(rota) ?? false)
           const fila = aba.rota === 'fila' ? (contagens.fila?.valor ?? 0) : 0
           return (
-            <a
+            <m.a
               key={aba.rota}
               href={`#${aba.rota}`}
               aria-current={ativa ? 'page' : undefined}
+              initial={false}
+              animate={ativa ? 'pulso' : 'parado'}
               className={cn(
                 'relative flex h-14 flex-1 flex-col items-center justify-center gap-1.5 rounded-[22px] transition-colors',
                 ativa ? 'text-texto-principal texto-micro-forte' : 'text-texto-fraco texto-micro',
@@ -216,13 +223,15 @@ export function Barra({ rota }: { rota: Rota }) {
                 <Icone nome={aba.icone} className={ativa ? 'text-texto-principal' : 'text-texto-apagado'} />
                 {fila > 0 && (
                   <span className="absolute -top-2 left-3.5 rounded-full bg-marca-rosa px-1.5 py-0.5 text-texto-sobre-cor tabular-nums texto-selo">
-                    <span aria-hidden>{fila}</span>
+                    <m.span key={fila} aria-hidden className="inline-block" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
+                      {fila}
+                    </m.span>
                     <span className="sr-only">, {fila} vagas esperando</span>
                   </span>
                 )}
               </span>
               {aba.nome}
-            </a>
+            </m.a>
           )
         })}
       </nav>
