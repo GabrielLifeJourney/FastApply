@@ -40,8 +40,7 @@ func requestIDValido(id string) bool {
 	return uuidPattern.MatchString(id)
 }
 
-type requestIDKey struct {
-}
+type requestIDKey struct{}
 
 func requestIDDoContexto(ctx context.Context) string {
 	id, _ := ctx.Value(requestIDKey{}).(string)
@@ -78,7 +77,6 @@ func registrarPedidos(registro *slog.Logger, proximo http.Handler) http.Handler 
 		if !requestIDValido(requestID) {
 			var err error
 			requestID, err = gerarRequestID()
-
 			if err != nil {
 				registro.Error("falha ao gerar identificador da requisição", "erro", err)
 				problem.Write(
