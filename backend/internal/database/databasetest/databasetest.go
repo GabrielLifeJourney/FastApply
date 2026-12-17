@@ -56,7 +56,7 @@ func exec(t *testing.T, address, statement string) {
 	defer cancel()
 	conn, err := pgx.Connect(ctx, address)
 	if err != nil {
-		t.Fatalf("the tests need PostgreSQL: run `docker compose up -d --wait` in backend/ or set %s", envURL)
+		t.Fatalf("the tests need PostgreSQL: run `docker compose up -d --wait database` in the repository root or set %s", envURL)
 	}
 	defer func() { _ = conn.Close(ctx) }()
 	if _, err := conn.Exec(ctx, statement); err != nil {
