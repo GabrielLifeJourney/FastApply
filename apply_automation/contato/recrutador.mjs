@@ -22,6 +22,7 @@ const normalizar = (texto) =>
 // Decide se o contato pode acontecer. Sem e-mail publicado, sem contato:
 // nunca adivinhar endereço de recrutador. Sem teto configurado, também não
 // envia: teto é decisão da pessoa, não valor que o código inventa.
+/** @param {{ emailRecrutador: string | null, jaContatado?: boolean, enviadosHoje: number, tetoDiario?: number }} contato */
 export function decidirContato({ emailRecrutador, jaContatado, enviadosHoje, tetoDiario }) {
   if (!emailRecrutador || !EMAIL_RE.test(emailRecrutador)) return { enviar: false, motivo: 'sem_contato_publicado' }
   if (jaContatado) return { enviar: false, motivo: 'ja_contatado' }
@@ -60,7 +61,7 @@ export function conferirTexto({ texto, cargo, empresa, corpus = '' }) {
   if (cargo && !norm.includes(normalizar(cargo))) problemas.push('sem_cargo')
   if (empresa && !norm.includes(normalizar(empresa))) problemas.push('sem_empresa')
   const numsCorpus = new Set(numeros(`${corpus} ${cargo ?? ''} ${empresa ?? ''}`, { inteiro: true }).map((n) => n.replace(/,/g, '')))
-  const numerosInventados = [...new Set(numeros(corpo).filter((n) => !numsCorpus.has(n.replace(/,/g, ''))))]
+  const numerosInventados = [...new Set(numeros(corpo, { inteiro: true }).filter((n) => !numsCorpus.has(n.replace(/,/g, ''))))]
   if (numerosInventados.length) problemas.push('numero_fora_do_curriculo')
   if (vigiadasInventadas(corpo, normalizar(corpus)).length) problemas.push('fato_fora_do_curriculo')
   return { ok: problemas.length === 0, problemas }
