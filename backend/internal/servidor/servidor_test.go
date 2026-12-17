@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -96,9 +97,8 @@ func TestEncerraDepoisDoPedidoEmAndamento(t *testing.T) {
 			pedido <- resultado{err: err}
 			return
 		}
-		defer resposta.Body.Close()
 		corpo, err := io.ReadAll(resposta.Body)
-		pedido <- resultado{string(corpo), err}
+		pedido <- resultado{string(corpo), errors.Join(err, resposta.Body.Close())}
 	}()
 
 	<-chegou

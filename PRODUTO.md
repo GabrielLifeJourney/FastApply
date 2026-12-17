@@ -31,7 +31,7 @@ O FastApply faz essa parte. Ele **acha vagas, adapta o currículo para cada uma,
 | **A pessoa no controle** | Dá para ver o que foi enviado, pausar o robô e mudar os limites. |
 | **Qualidade antes de volume** | Vaga com pouca aderência não vale o envio. |
 | **Respeitar limites** | LinkedIn e Gupy têm teto diário de envios, para proteger a conta. Captcha quem resolve é a pessoa. |
-| **Dado pessoal é sagrado** | Currículo, respostas e logins nunca entram no git nem em log. |
+| **Dado pessoal é sagrado** | Currículo, respostas e logins nunca entram no git nem em log. O repositório ajuda: veja as [proteções automáticas](README.md#proteções-automáticas). |
 
 ## Como funciona
 
@@ -170,9 +170,11 @@ São **3 squads com 4 pessoas cada**, 12 no total. Cada squad tem uma label no G
 
 | Squad | Label | Missão | Stack principal |
 |---|---|---|---|
-| **IA** | `squad: IA` | Escolher bem as vagas, adaptar o currículo e orientar a pessoa | Node.js, LaTeX e agentes de IA |
-| **Backend** | `squad: backend` | Guardar os dados com segurança e ligar todas as partes | Go |
-| **Frontend** | `squad: frontend` | Deixar tudo claro e fácil de usar | React e TypeScript |
+| **IA** | `IA` | Escolher bem as vagas, adaptar o currículo e orientar a pessoa | Node.js, LaTeX e agentes de IA |
+| **Backend** | `Backend` | Guardar os dados com segurança e ligar todas as partes | Go |
+| **Frontend** | `Frontend` | Deixar tudo claro e fácil de usar | React e TypeScript |
+
+Para tarefas gerais do projeto, como infraestrutura, CI e decisões compartilhadas, use a label `Devops`. Qualquer um dos três squads pode assumir essas tarefas.
 
 ### Quem cuida do quê
 
@@ -224,7 +226,7 @@ flowchart LR
 
 ### Da ideia à entrega
 
-1. **Abra a issue** com a label do squad e coloque no Project.
+1. **Abra a issue** com o prefixo `[IA]` para o robô, `[Frontend]` para o portal, `[Backend]` para a API ou `[Devops]` para assuntos gerais. Use o mesmo nome sem colchetes na label e no campo Squad do formulário e do Project.
 2. **Detalhe** até ela poder ir para Pronta.
 3. **Assuma:** coloque seu nome e mova para Em andamento. 🟡 Uma tarefa por pessoa de cada vez.
 4. **Faça e teste.** Rode os testes da pasta em que mexeu.
@@ -232,11 +234,11 @@ flowchart LR
 
 ### Modelo do card
 
-Ao [abrir uma issue](https://github.com/lucasmarujo/FastApply/issues/new/choose), escolha **Tarefa**. O formulário já vem com estes campos:
+O [padrão oficial dos cards](docs/cards.md) é obrigatório para pessoas, agentes e automações. Ao [abrir uma issue](https://github.com/lucasmarujo/FastApply/issues/new/choose), escolha **Tarefa**. O formulário já vem com estes campos:
 
 | Campo | O que responde |
 |---|---|
-| **Título** | `[Área] Verbo + resultado` |
+| **Título** | `[Squad] Verbo + resultado` |
 | **Squad, tipo, prioridade e tamanho** | Quem faz, o que é, qual a urgência e quanto trabalho dá |
 | **Contexto** | Qual é o problema e por que resolver agora |
 | **Objetivo** | Quem quer, o que quer e para quê |
@@ -259,9 +261,9 @@ O card só vai para **Pronta** com os critérios de aceite escritos. Só vai par
 
 <br />
 
-**[Robô] Enviar e-mail ao recrutador com o currículo camaleão**
+**[IA] Enviar e-mail ao recrutador com o currículo camaleão**
 
-`squad: IA` · Funcionalidade · P1 · M
+`IA` · Funcionalidade · P2 · M
 
 **Contexto**
 
