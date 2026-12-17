@@ -56,11 +56,12 @@ it('o limite fica entre zero e o seguro', () => {
 
 it('liga o Google e arruma a Gupy', () => {
   montar()
-  expect(screen.getByText('Falta ligar sua agenda')).toBeInTheDocument()
+  expect(screen.getByText('Desconectado')).toBeInTheDocument()
   clicar('Conectar Google Agenda')
-  expect(screen.getByText('Tudo ligado')).toBeInTheDocument()
+  expect(screen.getByText(/^Conectada/)).toBeInTheDocument()
+  clicar('Arrumar login')
   clicar('Já entrei')
-  expect(screen.queryByText('O login venceu')).not.toBeInTheDocument()
+  expect(screen.queryByText(/Login vencido/)).not.toBeInTheDocument()
 })
 
 it('pede certeza para desconectar e o código vence', () => {

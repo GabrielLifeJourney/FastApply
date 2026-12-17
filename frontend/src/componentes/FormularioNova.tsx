@@ -2,11 +2,14 @@ import { useState } from 'react'
 import { PLATAFORMAS, type Plataforma } from '@/dominio/tipos'
 import { useLoja } from '@/estado/loja'
 import { useTela } from '@/estado/tela'
-import { SegmentedPicker } from './fluid/segmented-picker/SegmentedPicker'
-import { SpringButton } from './fluid/spring-button/SpringButton'
+import { Botao } from './ui/Botao'
+import { BotaoRedondo } from './ui/BotaoRedondo'
+import { Campo } from './ui/Campo'
+import { OpcaoSegmentada } from './ui/OpcaoSegmentada'
 
-const OPCOES = PLATAFORMAS.map((value) => ({ value, label: value }))
+const OPCOES = PLATAFORMAS.map((valor) => ({ valor, nome: valor }))
 
+/** Nova candidatura (D01 e D02): para vagas enviadas por fora do robô. Entra no quadro como Enviada. */
 export function FormularioNova() {
   const adicionar = useLoja((s) => s.adicionar)
   const fechar = useTela((s) => s.fechar)
@@ -28,44 +31,31 @@ export function FormularioNova() {
         fechar()
       }}
     >
-      <h2 id="titulo-modal" className="text-2xl font-bold">
-        Nova candidatura
-      </h2>
-      <label className="grid gap-2 text-sm font-medium">
-        Empresa
-        <input
-          id="nova-empresa"
-          autoFocus
-          className="campo"
-          value={empresa}
-          onChange={(e) => setEmpresa(e.target.value)}
-          aria-invalid={tentou && falta.empresa}
-          aria-describedby="erro-empresa"
-        />
-        <span id="erro-empresa" className="text-[13px] text-brasa empty:hidden">
-          {tentou && falta.empresa ? 'Escreva o nome da empresa.' : ''}
-        </span>
-      </label>
-      <label className="grid gap-2 text-sm font-medium">
-        Cargo
-        <input
-          id="nova-cargo"
-          className="campo"
-          value={cargo}
-          onChange={(e) => setCargo(e.target.value)}
-          aria-invalid={tentou && falta.cargo}
-          aria-describedby="erro-cargo"
-        />
-        <span id="erro-cargo" className="text-[13px] text-brasa empty:hidden">
-          {tentou && falta.cargo ? 'Escreva o cargo.' : ''}
-        </span>
-      </label>
-      <SegmentedPicker label="Plataforma" value={plataforma} onChange={setPlataforma} options={OPCOES} />
-      <div className="flex justify-end gap-2">
-        <SpringButton type="button" variant="quiet" onClick={fechar}>
+      <div className="flex items-start justify-between gap-4">
+        <h2 id="titulo-modal" className="font-titulo text-[36px] leading-tight font-medium tracking-[-0.5px] text-texto-principal">
+          Nova candidatura
+        </h2>
+        <BotaoRedondo acao="fechar" aria-label="Fechar" onClick={fechar} />
+      </div>
+      <p className="-mt-2 text-texto-suave texto-legenda">Para vagas que você enviou por fora do robô. Ela entra no quadro como Enviada.</p>
+      <Campo
+        id="nova-empresa"
+        rotulo="Empresa"
+        autoFocus
+        value={empresa}
+        onChange={(e) => setEmpresa(e.target.value)}
+        erro={tentou && falta.empresa ? 'Escreva o nome da empresa.' : null}
+      />
+      <Campo id="nova-cargo" rotulo="Cargo" value={cargo} onChange={(e) => setCargo(e.target.value)} erro={tentou && falta.cargo ? 'Escreva o cargo.' : null} />
+      <div className="grid gap-2">
+        <p className="text-texto-apagado texto-detalhe">Plataforma</p>
+        <OpcaoSegmentada rotulo="Plataforma" opcoes={OPCOES} valor={plataforma} aoMudar={setPlataforma} className="self-start" />
+      </div>
+      <div className="mt-1 flex justify-end gap-2">
+        <Botao tipo="fantasma" onClick={fechar}>
           Cancelar
-        </SpringButton>
-        <SpringButton type="submit">Adicionar</SpringButton>
+        </Botao>
+        <Botao type="submit">Adicionar</Botao>
       </div>
     </form>
   )

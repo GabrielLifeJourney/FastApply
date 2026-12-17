@@ -9,7 +9,7 @@ import { useLoja } from '@/estado/loja'
 import { irPara, type Rota } from '@/estado/rota'
 import { useTela } from '@/estado/tela'
 import { LogoEmpresa } from './Empresa'
-import { EtiquetaEtapa } from './Etiquetas'
+import { Etapa } from './ui/Etapa'
 
 const MAXIMO = 6
 const TELAS: [Rota, string][] = [
@@ -52,7 +52,7 @@ export function Busca() {
       shouldFilter={false}
       loop
       label="Buscar empresa ou tela"
-      className="relative min-w-0 flex-1 sm:max-w-md"
+      className="relative min-w-0 flex-1 lg:w-[280px] lg:flex-none"
       onKeyDown={(e) => {
         if (e.key === 'Escape') fechar()
       }}
@@ -60,9 +60,9 @@ export function Busca() {
       <div
         ref={caixa}
         data-animar
-        className="flex h-12 items-center gap-3 rounded-full bg-cartao px-4 transition-shadow focus-within:shadow-[0_0_0_2px_var(--marca)]"
+        className="flex h-11 items-center gap-2.5 rounded-full bg-superficie-cartao pr-[11px] pl-4 transition-shadow focus-within:shadow-[0_0_0_2px_var(--marca-ciano-claro)]"
       >
-        <Animado icone={SearchIcon} className="size-[18px] shrink-0 text-apagado" />
+        <Animado icone={SearchIcon} className="size-4 shrink-0 text-texto-apagado" />
         <Command.Input
           ref={campo}
           id="busca-geral"
@@ -75,15 +75,17 @@ export function Busca() {
           onClick={() => setAberta(true)}
           onBlur={() => setAberta(false)}
           placeholder="Buscar empresa ou tela"
-          className="h-full min-w-0 flex-1 truncate bg-transparent text-base outline-none placeholder:text-apagado"
+          className="h-full min-w-0 flex-1 truncate bg-transparent text-texto-principal outline-none texto-campo placeholder:text-texto-apagado max-sm:text-base"
         />
-        <kbd className="hidden rounded-lg bg-suave px-2 py-1 font-sans text-[13px] text-apagado sm:block">{aberta ? 'Esc' : 'Ctrl K'}</kbd>
+        <kbd className="hidden h-[22px] place-items-center rounded-md bg-superficie-elevada px-[7px] font-sans text-texto-apagado texto-micro sm:grid">
+          {aberta ? 'Esc' : 'Ctrl K'}
+        </kbd>
       </div>
       <AnimatePresence>
         {aberta && (
           <m.div
             onMouseDown={(e) => e.preventDefault()}
-            className="absolute top-full left-0 z-30 mt-2 w-full min-w-[calc(100vw-32px)] origin-top overflow-hidden rounded-3xl border border-linha bg-cartao p-2 shadow-2xl sm:min-w-[520px]"
+            className="absolute top-full right-0 z-30 mt-2 w-full min-w-[calc(100vw-32px)] origin-top-right overflow-hidden rounded-[20px] bg-superficie-elevada p-2 sombra-flutuante sm:min-w-[520px]"
             initial={{ opacity: 0, y: -10, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98, transition: { duration: 0.12 } }}
@@ -118,7 +120,7 @@ function Resultados({ busca, fechar, origem }: { busca: string; fechar(): void; 
           <span className="min-w-0 flex-1 truncate">
             <b className="font-semibold">{c.empresa}</b> <span className="text-apagado">{c.cargo}</span>
           </span>
-          <EtiquetaEtapa etapa={c.etapa} />
+          <Etapa etapa={c.etapa} />
         </Command.Item>
       ))}
     </Command.Group>

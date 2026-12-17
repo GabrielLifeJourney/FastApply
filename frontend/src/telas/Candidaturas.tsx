@@ -1,22 +1,43 @@
-import { Animado } from '@/componentes/icones/Animado'
-import { SearchIcon } from '@/componentes/icones/search'
 import { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react'
-import { SegmentedPicker } from '@/componentes/fluid/segmented-picker/SegmentedPicker'
 import { Lista } from '@/componentes/Lista'
-import { filtrar } from '@/dominio/funil'
+import { Icone, type NomeIcone } from '@/componentes/ui/Icone'
+import { OpcaoSegmentada } from '@/componentes/ui/OpcaoSegmentada'
+import { Seletor } from '@/componentes/ui/Seletor'
+import { avancou, filtrar } from '@/dominio/funil'
 import { ETAPAS, type Etapa, NOME_ETAPA, PLATAFORMAS } from '@/dominio/tipos'
 import { useLoja } from '@/estado/loja'
 import { useTela } from '@/estado/tela'
 
 const Quadro = lazy(() => import('@/componentes/Quadro'))
 const VISOES = [
-  { value: 'quadro', label: 'Quadro' },
-  { value: 'lista', label: 'Lista' },
+  { valor: 'quadro', nome: 'Quadro' },
+  { valor: 'lista', nome: 'Lista' },
 ] as const
-type Visao = (typeof VISOES)[number]['value']
+type Visao = (typeof VISOES)[number]['valor']
+const porcento = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
+
+const TOM = {
+  ciano: 'bg-marca-ciano-chip text-marca-ciano-claro',
+  violeta: 'bg-marca-violeta-fundo text-marca-violeta',
+  rosa: 'bg-marca-rosa-fundo text-marca-rosa',
+  lima: 'bg-marca-lima-fundo text-marca-lima',
+} as const
+
+function Numero({ icone, tom, nome, valor }: { icone: NomeIcone; tom: keyof typeof TOM; nome: string; valor: string | number }) {
+  return (
+    <div className="flex flex-col rounded-cartao bg-superficie-cartao p-[18px]">
+      <span aria-hidden className={`grid size-10 place-items-center rounded-full ${TOM[tom]}`}>
+        <Icone nome={icone} />
+      </span>
+      <span className="mt-4 text-texto-apagado texto-detalhe">{nome}</span>
+      <span className="text-texto-principal tabular-nums titulo-numero-medio">{valor}</span>
+    </div>
+  )
+}
 
 export default function Candidaturas() {
   const candidaturas = useLoja((s) => s.candidaturas)
+  const entrevistas = useLoja((s) => s.entrevistas)
   const { etapa, filtrarEtapa } = useTela()
   const [visao, setVisao] = useState<Visao>(etapa === 'todas' ? 'quadro' : 'lista')
   const [busca, setBusca] = useState('')
@@ -26,61 +47,65 @@ export default function Candidaturas() {
     () => filtrar(candidaturas, { busca: termo, etapa: visao === 'lista' ? etapa : 'todas', plataforma }),
     [candidaturas, termo, etapa, plataforma, visao],
   )
+  const numeros = useMemo(() => {
+    const vivas = candidaturas.filter((c) => !c.arquivada)
+    const agora = Date.now()
+    return {
+      total: vivas.length,
+      ativas: vivas.filter((c) => c.etapa !== 'recusada').length,
+      entrevistas: entrevistas.filter((e) => e.inicio > agora).length,
+      resposta: vivas.length === 0 ? 0 : vivas.filter(avancou).length / vivas.length,
+    }
+  }, [candidaturas, entrevistas])
 
   return (
-    <div className="flex h-full min-h-[460px] flex-col px-4 pt-3 lg:px-8">
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-[clamp(28px,4vw,40px)] leading-tight font-bold">
-          Candidaturas <span className="text-apagado tabular-nums">{filtradas.length}</span>
-        </h1>
-        <SegmentedPicker label="Visão" value={visao} onChange={setVisao} options={[...VISOES]} />
+    <div className="flex h-full min-h-[560px] flex-col px-4 lg:px-8">
+      <div className="mb-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Numero icone="candidaturas" tom="ciano" nome="Candidaturas" valor={numeros.total} />
+        <Numero icone="fila" tom="violeta" nome="Ativas" valor={numeros.ativas} />
+        <Numero icone="agenda" tom="rosa" nome="Entrevistas" valor={numeros.entrevistas} />
+        <Numero icone="analises" tom="lima" nome="Taxa de resposta" valor={porcento.format(numeros.resposta)} />
       </div>
-      <div className="mb-4 flex flex-wrap gap-2">
-        <label data-animar className="relative min-w-[200px] flex-1">
+
+      <div className="mb-3 flex flex-wrap items-center gap-2.5">
+        <OpcaoSegmentada rotulo="Visão" opcoes={VISOES} valor={visao} aoMudar={setVisao} className="bg-superficie-cartao" />
+        <label className="relative min-w-[200px] flex-1 lg:max-w-[300px]">
           <span className="sr-only">Buscar empresa ou cargo</span>
-          <Animado icone={SearchIcon} className="absolute top-[15px] left-4 size-[18px] text-apagado" />
+          <span aria-hidden className="absolute top-1/2 left-4 size-3.5 -translate-y-1/2 rounded-full border-[1.5px] border-texto-apagado" />
           <input
             id="busca-candidaturas"
             type="search"
-            className="campo pl-11!"
+            className="h-11 w-full rounded-full bg-superficie-cartao pr-4 pl-10 text-texto-principal outline-none texto-legenda placeholder:text-texto-apagado focus-visible:shadow-[0_0_0_2px_var(--marca-ciano-claro)]"
             placeholder="Empresa ou cargo"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
           />
         </label>
         {visao === 'lista' && (
-          <select
-            id="filtro-etapa"
-            aria-label="Etapa"
-            className="campo w-auto! max-sm:flex-1"
-            value={etapa}
-            onChange={(e) => filtrarEtapa(e.target.value as Etapa | 'todas')}
-          >
+          <Seletor id="filtro-etapa" rotulo="Etapa" valor={etapa} aoMudar={(v) => filtrarEtapa(v as Etapa | 'todas')}>
             <option value="todas">Toda etapa</option>
             {ETAPAS.map((e) => (
               <option key={e} value={e}>
                 {NOME_ETAPA[e]}
               </option>
             ))}
-          </select>
+          </Seletor>
         )}
-        <select
-          id="filtro-plataforma"
-          aria-label="Plataforma"
-          className="campo w-auto! max-sm:flex-1"
-          value={plataforma}
-          onChange={(e) => setPlataforma(e.target.value)}
-        >
+        <Seletor id="filtro-plataforma" rotulo="Plataforma" valor={plataforma} aoMudar={setPlataforma}>
           <option value="todas">Todo site</option>
           {PLATAFORMAS.map((p) => (
             <option key={p}>{p}</option>
           ))}
-        </select>
+        </Seletor>
+        <span className="ml-auto text-texto-apagado tabular-nums texto-detalhe" aria-live="polite">
+          {filtradas.length} {filtradas.length === 1 ? 'mostrada' : 'mostradas'}
+        </span>
       </div>
+
       {filtradas.length === 0 ? (
-        <div className="grid flex-1 place-content-center gap-2 text-center">
-          <p className="text-xl font-bold">Nada por aqui</p>
-          <p className="text-apagado">Tente outra palavra ou tire um filtro.</p>
+        <div className="grid flex-1 place-content-center gap-2 rounded-cartao bg-superficie-cartao p-10 text-center mb-6">
+          <p className="text-texto-principal titulo-card">Nada por aqui</p>
+          <p className="text-texto-apagado texto-corpo">Tente outra palavra ou tire um filtro.</p>
         </div>
       ) : (
         <Suspense fallback={null}>{visao === 'quadro' ? <Quadro candidaturas={filtradas} /> : <Lista candidaturas={filtradas} />}</Suspense>
