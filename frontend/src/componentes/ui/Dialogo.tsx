@@ -1,6 +1,6 @@
 import { AnimatePresence, type PanInfo, useDragControls, type Variants } from 'motion/react'
 import * as m from 'motion/react-m'
-import { type ReactNode, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { type ReactNode, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { cn } from '@/lib/cn'
 import { Alca } from './Alca'
 
@@ -64,15 +64,18 @@ function Camada({ aoFechar, forma, rotulo, className, children }: Props) {
     fechar.current = aoFechar
   })
 
+  // Quem tinha o foco ao abrir, lido já na renderização: um campo com autoFocus dentro do diálogo
+  // pega o foco antes dos efeitos rodarem, e aí o diálogo guardaria o próprio campo.
+  const [antes] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))
+
   useLayoutEffect(() => {
     const el = dialogo.current
-    const antes = document.activeElement instanceof HTMLElement ? document.activeElement : null
     el?.showModal()
     return () => {
       el?.close()
-      if (antes?.isConnected) antes.focus()
+      if (antes?.isConnected && !el?.contains(antes)) antes.focus()
     }
-  }, [])
+  }, [antes])
 
   const soltar = (_: unknown, info: PanInfo) => {
     if (info.offset.y > ARRASTO_PARA_FECHAR || info.velocity.y > 600) fechar.current()
