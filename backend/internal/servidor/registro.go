@@ -4,11 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
-	"github.com/lucasmarujo/FastApply/backend/internal/problem"
 	"log/slog"
 	"net/http"
 	"regexp"
 	"time"
+
+	"github.com/lucasmarujo/FastApply/backend/internal/problem"
 )
 
 func gerarRequestID() (string, error) {

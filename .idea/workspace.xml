@@ -5,7 +5,9 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="9d6eb1a6-7ea1-426d-a6be-427d28216757" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/internal/servidor/registro.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/servidor/registro.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/internal/servidor/servidor_test.go" beforeDir="false" afterPath="$PROJECT_DIR$/backend/internal/servidor/servidor_test.go" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -13,6 +15,11 @@
     <option name="LAST_RESOLUTION" value="IGNORE" />
   </component>
   <component name="Git.Settings">
+    <option name="RECENT_BRANCH_BY_REPOSITORY">
+      <map>
+        <entry key="$PROJECT_DIR$" value="feat/logs-apply" />
+      </map>
+    </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
   <component name="GitHubPullRequestSearchHistory">{
@@ -27,6 +34,65 @@
     &quot;accountId&quot;: &quot;54151631-042b-4db9-baa6-cb5674a2ecd6&quot;
   }
 }</component>
+  <component name="NextEditCompletionFeaturesState">
+    <decayedCancelled>
+      <entry key="MS100" value="1.4965462477398233" />
+      <entry key="MS500" value="1.8767023375606564" />
+      <entry key="S2" value="2.3449530965601815" />
+      <entry key="S5" value="3.284508165103158" />
+      <entry key="S10" value="4.5880764744630635" />
+      <entry key="S30" value="9.479841172609891" />
+      <entry key="S60" value="13.71783881823416" />
+      <entry key="M2" value="17.152217483942266" />
+      <entry key="M5" value="19.855702529069156" />
+      <entry key="M10" value="20.890146958847836" />
+      <entry key="M15" value="21.251437162019986" />
+      <entry key="M30" value="21.621315350235577" />
+      <entry key="H1" value="21.809542990058933" />
+      <entry key="H2" value="21.904491069333105" />
+      <entry key="H4" value="21.952175207691162" />
+      <entry key="D1" value="21.992019414868476" />
+      <entry key="W1" value="21.998859676497265" />
+    </decayedCancelled>
+    <decayedSelected>
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="0.0" />
+      <entry key="S10" value="0.0" />
+      <entry key="S30" value="0.0" />
+      <entry key="S60" value="0.0" />
+      <entry key="M2" value="0.0" />
+      <entry key="M5" value="0.0" />
+      <entry key="M10" value="0.0" />
+      <entry key="M15" value="0.0" />
+      <entry key="M30" value="0.0" />
+      <entry key="H1" value="0.0" />
+      <entry key="H2" value="0.0" />
+      <entry key="H4" value="0.0" />
+      <entry key="D1" value="0.0" />
+      <entry key="W1" value="0.0" />
+    </decayedSelected>
+    <decayedShown>
+      <entry key="MS100" value="0.49654624858747265" />
+      <entry key="MS500" value="0.8850563940525901" />
+      <entry key="S2" value="1.5256111739763814" />
+      <entry key="S5" value="2.712803533546539" />
+      <entry key="S10" value="4.188238121208136" />
+      <entry key="S30" value="9.267537467341914" />
+      <entry key="S60" value="13.586847077131724" />
+      <entry key="M2" value="17.0776677510079" />
+      <entry key="M5" value="19.823181552266558" />
+      <entry key="M10" value="20.873382877446122" />
+      <entry key="M15" value="21.240144847627388" />
+      <entry key="M30" value="21.615609934182746" />
+      <entry key="H1" value="21.806675251682574" />
+      <entry key="H2" value="21.903053415248326" />
+      <entry key="H4" value="21.951455430988535" />
+      <entry key="D1" value="21.991899319894763" />
+      <entry key="W1" value="21.998842516831317" />
+    </decayedShown>
+  </component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 1,
   &quot;fromUser&quot;: false
@@ -44,8 +110,11 @@
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
     "codeWithMe.voiceChat.enabledByDefault": "false",
     "com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1": "true",
+    "git-widget-placeholder": "feat/logs-apply",
+    "git.auto.fetch.suggestion.counter": "2",
     "junie.onboarding.icon.badge.shown": "true",
     "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "D:/IntelliJ/FastApply",
     "node.js.detected.package.eslint": "true",
     "node.js.detected.package.tslint": "true",
     "node.js.selected.package.eslint": "(autodetect)",
@@ -54,19 +123,6 @@
     "to.speed.mode.migration.done": "true"
   }
 }]]></component>
-  <component name="RunManager">
-    <configuration default="true" type="JetRunConfigurationType">
-      <module name="FastApply" />
-      <method v="2">
-        <option name="Make" enabled="true" />
-      </method>
-    </configuration>
-    <configuration default="true" type="KotlinStandaloneScriptRunConfigurationType">
-      <module name="FastApply" />
-      <option name="filePath" />
-      <method v="2" />
-    </configuration>
-  </component>
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
