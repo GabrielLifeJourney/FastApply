@@ -12,7 +12,7 @@ import (
 
 const (
 	tempoCabecalho    = 5 * time.Second
-	limiteCabecalho   = 1 << 20 // 1 MiB
+	limiteCabecalho   = 16 << 10 // 16 KiB
 	tempoLeitura      = 10 * time.Second
 	tempoEscrita      = 15 * time.Second
 	tempoOcioso       = 60 * time.Second

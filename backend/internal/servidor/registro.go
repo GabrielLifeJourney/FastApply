@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"runtime/debug"
 	"time"
 
 	"github.com/lucasmarujo/FastApply/backend/internal/problem"
@@ -66,6 +67,16 @@ func (r *respostaObservada) Write(corpo []byte) (int, error) {
 	return r.ResponseWriter.Write(corpo)
 }
 
+// FlushError marca a resposta como iniciada: o envio antecipado grava o
+// cabeçalho sem passar por WriteHeader nem Write.
+func (r *respostaObservada) FlushError() error {
+	err := http.NewResponseController(r.ResponseWriter).Flush()
+	if err == nil && r.status == 0 {
+		r.status = http.StatusOK
+	}
+	return err
+}
+
 func (r *respostaObservada) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 func registrarPedidos(registro *slog.Logger, proximo http.Handler) http.Handler {
@@ -95,22 +106,32 @@ func registrarPedidos(registro *slog.Logger, proximo http.Handler) http.Handler 
 		resposta.Header().Set("X-Request-ID", requestID)
 		func() {
 			defer func() {
-				if recuperado := recover(); recuperado != nil {
-					registro.ErrorContext(
-						pedido.Context(),
-						"panic durante o processamento do pedido",
-						"request_id", requestIDDoContexto(pedido.Context()),
-					)
-
-					if resposta.status == 0 {
-						problem.Write(
-							resposta,
-							http.StatusInternalServerError,
-							problem.Internal,
-							"Ocorreu um erro interno.",
-						)
-					}
+				recuperado := recover()
+				if recuperado == nil {
+					return
 				}
+				// Interrupção pedida pelo próprio handler: o net/http trata.
+				if recuperado == http.ErrAbortHandler {
+					panic(recuperado)
+				}
+				registro.ErrorContext(
+					pedido.Context(),
+					"panic durante o processamento do pedido",
+					"request_id", requestIDDoContexto(pedido.Context()),
+					"erro", recuperado,
+					"stack", string(debug.Stack()),
+				)
+				// Com a resposta já iniciada, só derrubar a conexão mostra a
+				// falha ao cliente.
+				if resposta.status != 0 {
+					panic(recuperado)
+				}
+				problem.Write(
+					resposta,
+					http.StatusInternalServerError,
+					problem.Internal,
+					"Ocorreu um erro interno.",
+				)
 			}()
 
 			proximo.ServeHTTP(resposta, pedido)
