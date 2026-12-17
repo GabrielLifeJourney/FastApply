@@ -1,6 +1,7 @@
 package servidor
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -39,12 +40,14 @@ func TestRotas(t *testing.T) {
 func TestRegistroDoPedidoNaoGuardaOEndereco(t *testing.T) {
 	var saida bytes.Buffer
 	srv := Novo(slog.New(slog.NewJSONHandler(&saida, nil)))
-	srv.Handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/healthz?token=valor-secreto", nil))
+	resposta := httptest.NewRecorder()
+	srv.Handler.ServeHTTP(resposta, httptest.NewRequest(http.MethodGet, "/healthz?token=valor-secreto", nil))
 
 	var linha struct {
-		Metodo string `json:"metodo"`
-		Rota   string `json:"rota"`
-		Status int    `json:"status"`
+		Metodo    string `json:"metodo"`
+		Rota      string `json:"rota"`
+		Status    int    `json:"status"`
+		RequestID string `json:"request_id"`
 	}
 	if err := json.Unmarshal(saida.Bytes(), &linha); err != nil {
 		t.Fatalf("o log não é JSON: %v", err)
@@ -52,8 +55,55 @@ func TestRegistroDoPedidoNaoGuardaOEndereco(t *testing.T) {
 	if linha.Metodo != http.MethodGet || linha.Rota != "GET /healthz" || linha.Status != http.StatusOK {
 		t.Errorf("log inesperado: %+v", linha)
 	}
+	idResposta := resposta.Header().Get("X-Request-ID")
+
+	if linha.RequestID == "" || linha.RequestID != idResposta {
+		t.Fatalf("ID do log (%q) diferente do ID da resposta (%q)", linha.RequestID, idResposta)
+	}
 	if strings.Contains(saida.String(), "valor-secreto") {
 		t.Errorf("o log mostra o endereço completo: %s", saida.String())
+	}
+}
+func TestPreservaRequestIDValido(t *testing.T) {
+	id := "550e8400-e29b-41d4-a716-446655440000"
+
+	pedido := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	pedido.Header.Set("X-Request-ID", id)
+
+	resposta := httptest.NewRecorder()
+	Novo(slog.New(slog.DiscardHandler)).Handler.ServeHTTP(resposta, pedido)
+
+	if recebido := resposta.Header().Get("X-Request-ID"); recebido != id {
+		t.Fatalf("Request ID = %q, esperado %q", recebido, id)
+	}
+}
+func TestGeraRequestIDQuandoAusente(t *testing.T) {
+	pedido := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+
+	resposta := httptest.NewRecorder()
+	Novo(slog.New(slog.DiscardHandler)).Handler.ServeHTTP(resposta, pedido)
+
+	id := resposta.Header().Get("X-Request-ID")
+
+	if !requestIDValido(id) {
+		t.Fatalf("Request ID gerado inválido: %q", id)
+	}
+}
+func TestSubstituiRequestIDInvalido(t *testing.T) {
+	pedido := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	pedido.Header.Set("X-Request-ID", "id-invalido")
+
+	resposta := httptest.NewRecorder()
+	Novo(slog.New(slog.DiscardHandler)).Handler.ServeHTTP(resposta, pedido)
+
+	id := resposta.Header().Get("X-Request-ID")
+
+	if !requestIDValido(id) {
+		t.Fatalf("Request ID gerado inválido: %q", id)
+	}
+
+	if id == "id-invalido" {
+		t.Fatal("o servidor preservou um Request ID inválido")
 	}
 }
 
@@ -120,5 +170,105 @@ func TestEncerraDepoisDoPedidoEmAndamento(t *testing.T) {
 		}
 	case <-time.After(espera):
 		t.Fatal("a API não encerrou")
+	}
+}
+
+func TestRecuperaPanicEContinuaAtendendoPedidos(t *testing.T) {
+	var saida bytes.Buffer
+	registro := slog.New(slog.NewJSONHandler(&saida, nil))
+
+	chamadas := 0
+
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		chamadas++
+
+		if chamadas == 1 {
+			panic("token-secreto")
+		}
+
+		w.WriteHeader(http.StatusOK)
+	})
+
+	servidor := registrarPedidos(registro, handler)
+
+	requestID := "550e8400-e29b-41d4-a716-446655440000"
+
+	primeira := httptest.NewRecorder()
+	pedido1 := httptest.NewRequest(http.MethodGet, "/", nil)
+	pedido1.Header.Set("X-Request-ID", requestID)
+
+	servidor.ServeHTTP(primeira, pedido1)
+
+	if primeira.Code != http.StatusInternalServerError {
+		t.Fatalf("primeira resposta = %d, esperado 500", primeira.Code)
+	}
+
+	if primeira.Header().Get("Content-Type") != "application/problem+json" {
+		t.Errorf("Content-Type inesperado: %s", primeira.Header().Get("Content-Type"))
+	}
+
+	if strings.Contains(primeira.Body.String(), "token-secreto") {
+		t.Error("a resposta expôs o conteúdo do panic")
+	}
+
+	segunda := httptest.NewRecorder()
+	pedido2 := httptest.NewRequest(http.MethodGet, "/", nil)
+
+	servidor.ServeHTTP(segunda, pedido2)
+
+	if segunda.Code != http.StatusOK {
+		t.Fatalf("segunda resposta = %d, esperado 200", segunda.Code)
+	}
+
+	if !strings.Contains(saida.String(), requestID) {
+		t.Error("o log não contém o Request ID")
+	}
+
+	if strings.Contains(saida.String(), "token-secreto") {
+		t.Error("o log expôs o conteúdo do panic")
+	}
+}
+func TestLimiteCabecalho(t *testing.T) {
+	registro := slog.New(slog.DiscardHandler)
+	srv := Novo(registro)
+
+	ouvinte, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	go srv.Serve(ouvinte)
+
+	defer srv.Close()
+	defer ouvinte.Close()
+	conexao, err := net.Dial("tcp", ouvinte.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conexao.Close()
+
+	if err := conexao.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+
+	pedido := "GET /healthz HTTP/1.1\r\n" +
+		"Host: localhost\r\n" +
+		"X-Teste: " + strings.Repeat("a", limiteCabecalho*2) +
+		"\r\n\r\n"
+
+	if _, err := io.WriteString(conexao, pedido); err != nil {
+		t.Fatal(err)
+	}
+	resposta, err := http.ReadResponse(
+		bufio.NewReader(conexao),
+		&http.Request{Method: http.MethodGet},
+	)
+	if err != nil {
+		t.Fatalf("erro ao ler resposta do servidor: %v", err)
+	}
+	defer resposta.Body.Close()
+
+	if resposta.StatusCode != http.StatusRequestHeaderFieldsTooLarge {
+		t.Fatalf("status = %d, esperado %d", resposta.StatusCode, http.StatusRequestHeaderFieldsTooLarge)
 	}
 }
