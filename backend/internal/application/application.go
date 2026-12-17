@@ -3,42 +3,28 @@ package application
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
-	"net/url"
-	"regexp"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/lucasmarujo/FastApply/backend/internal/database/queries"
 	"github.com/lucasmarujo/FastApply/backend/internal/problem"
+	"github.com/lucasmarujo/FastApply/backend/internal/request"
 	"github.com/lucasmarujo/FastApply/backend/internal/servidor"
 )
 
 const path = "/v1/applications"
 
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
-
-// refusal is an answer for the person, and not a failure of the API.
-type refusal struct {
-	status int
-	code   problem.Code
-	detail string
-}
-
-func (r refusal) Error() string { return r.detail }
-
 var (
-	errNotFound      = refusal{http.StatusNotFound, problem.NotFound, "Esta candidatura não existe."}
-	errStageNotFound = refusal{http.StatusNotFound, problem.NotFound, "Esta mudança de etapa não existe."}
-	errKeyReused     = refusal{http.StatusConflict, problem.Conflict, "Este código de envio já foi usado em outra candidatura."}
-	errStale         = refusal{http.StatusConflict, problem.Conflict, "Esta candidatura mudou depois que você abriu. Recarregue para ver como ela está."}
-	errFirstStage    = refusal{http.StatusConflict, problem.Conflict, "A primeira etapa não pode ser desfeita."}
-	errNotLastStage  = refusal{http.StatusConflict, problem.Conflict, "Só a última mudança de etapa pode ser desfeita."}
+	errNotFound      = request.Refusal{Status: http.StatusNotFound, Code: problem.NotFound, Detail: "Esta candidatura não existe."}
+	errStageNotFound = request.Refusal{Status: http.StatusNotFound, Code: problem.NotFound, Detail: "Esta mudança de etapa não existe."}
+	errKeyReused     = request.Refusal{Status: http.StatusConflict, Code: problem.Conflict, Detail: "Este código de envio já foi usado em outra candidatura."}
+	errStale         = request.Refusal{Status: http.StatusConflict, Code: problem.Conflict, Detail: "Esta candidatura mudou depois que você abriu. Recarregue para ver como ela está."}
+	errFirstStage    = request.Refusal{Status: http.StatusConflict, Code: problem.Conflict, Detail: "A primeira etapa não pode ser desfeita."}
+	errNotLastStage  = request.Refusal{Status: http.StatusConflict, Code: problem.Conflict, Detail: "Só a última mudança de etapa pode ser desfeita."}
 )
 
 // Guard only lets a request through with a live session, and says whose it is.
@@ -112,24 +98,14 @@ func toResponse(row queries.FindApplicationRow) response {
 	}
 }
 
-type page struct {
-	Items      []response `json:"dados"`
-	Number     int        `json:"pagina"`
-	Limit      int        `json:"limite"`
-	Count      int        `json:"quantidade"`
-	Total      int64      `json:"total"`
-	TotalPages int64      `json:"totalPaginas"`
-}
-
 func (a *Applications) list(w http.ResponseWriter, r *http.Request, accountID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil {
-		refuseRequest(w)
+	query, ok := request.ParseQuery(w, r)
+	if !ok {
 		return
 	}
-	f, wrong := readFilter(query)
-	if len(wrong) > 0 {
-		refuseRequest(w, wrong...)
+	f := readFilter(query)
+	if len(query.Wrong) > 0 {
+		request.Refuse(w, query.Wrong...)
 		return
 	}
 	total, err := a.queries.CountApplications(r.Context(), queries.CountApplicationsParams{
@@ -160,14 +136,7 @@ func (a *Applications) list(w http.ResponseWriter, r *http.Request, accountID st
 	for i, row := range rows {
 		items[i] = toResponse(queries.FindApplicationRow(row))
 	}
-	writeJSON(w, http.StatusOK, page{
-		Items:      items,
-		Number:     f.page,
-		Limit:      f.limit,
-		Count:      len(items),
-		Total:      total,
-		TotalPages: (total + int64(f.limit) - 1) / int64(f.limit),
-	})
+	request.WriteJSON(w, http.StatusOK, request.NewPage(items, f.page, f.limit, total))
 }
 
 func (a *Applications) show(w http.ResponseWriter, r *http.Request, accountID string) {
@@ -176,12 +145,12 @@ func (a *Applications) show(w http.ResponseWriter, r *http.Request, accountID st
 		a.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toResponse(row))
+	request.WriteJSON(w, http.StatusOK, toResponse(row))
 }
 
 // find gives the same answer for an unknown, malformed or someone else's id.
 func find(ctx context.Context, q *queries.Queries, id, accountID string) (queries.FindApplicationRow, error) {
-	if !uuidPattern.MatchString(id) {
+	if !request.IsUUID(id) {
 		return queries.FindApplicationRow{}, errNotFound
 	}
 	row, err := q.FindApplication(ctx, queries.FindApplicationParams{ID: id, AccountID: accountID})
@@ -192,18 +161,17 @@ func find(ctx context.Context, q *queries.Queries, id, accountID string) (querie
 }
 
 func (a *Applications) create(w http.ResponseWriter, r *http.Request, accountID string) {
-	body, ok := readBody(w, r)
+	body, ok := request.Body(w, r)
 	if !ok {
 		return
 	}
-	key := r.Header.Get(keyHeader)
-	if !keyPattern.MatchString(key) {
-		refuseRequest(w, problem.Field{Name: keyHeader, Message: "Envie um código único por envio, de 1 a 200 caracteres, sem espaço nem acento."})
+	key, ok := request.Key(w, r)
+	if !ok {
 		return
 	}
 	input, wrong := readNew(body)
 	if len(wrong) > 0 {
-		refuseFields(w, wrong)
+		request.RefuseFields(w, wrong)
 		return
 	}
 	row, created, err := a.save(r.Context(), accountID, key, input)
@@ -215,14 +183,14 @@ func (a *Applications) create(w http.ResponseWriter, r *http.Request, accountID 
 	if created {
 		status = http.StatusCreated
 	}
-	writeJSON(w, status, toResponse(row))
+	request.WriteJSON(w, status, toResponse(row))
 }
 
 // save returns the application that already has this key, if there is one, instead of creating another.
 func (a *Applications) save(ctx context.Context, accountID, key string, input newApplication) (row queries.FindApplicationRow, created bool, err error) {
 	err = pgx.BeginFunc(ctx, a.pool, func(tx pgx.Tx) error {
 		q := a.queries.WithTx(tx)
-		sentAt := now()
+		sentAt := request.Now()
 		id, err := q.CreateApplication(ctx, queries.CreateApplicationParams{
 			AccountID:      accountID,
 			IdempotencyKey: key,
@@ -253,22 +221,6 @@ func (a *Applications) save(ctx context.Context, accountID, key string, input ne
 	return row, created, err
 }
 
-// now has the precision of the dates in the contract, so what the client sends back matches what is stored.
-func now() time.Time {
-	return time.Now().Truncate(time.Millisecond)
-}
-
 func (a *Applications) fail(w http.ResponseWriter, r *http.Request, err error) {
-	if refused, ok := errors.AsType[refusal](err); ok {
-		problem.Write(w, refused.status, refused.code, refused.detail)
-		return
-	}
-	a.log.ErrorContext(r.Context(), "o pedido falhou", "erro", err.Error())
-	problem.Write(w, http.StatusInternalServerError, problem.Internal, "Algo deu errado. Tente de novo em instantes.")
-}
-
-func writeJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
+	request.Fail(w, r, a.log, err)
 }

@@ -40,12 +40,14 @@ As tabelas são criadas sozinhas. Para conferir, abra http://localhost:8080/heal
 
 Com a API no ar, abra http://localhost:8080/docs. É o Swagger, com todas as rotas, respostas e erros. Depois de entrar, dá para testar as rotas ali mesmo. O contrato puro fica em http://localhost:8080/openapi.yaml.
 
-### Usar as candidaturas
+### Usar as candidaturas e as entrevistas
 
-Duas regras evitam perder dados. Quem chama a API precisa seguir as duas:
+Duas regras evitam perder dados. Quem chama a API precisa seguir as duas, nas candidaturas e nas entrevistas:
 
-- **Ao criar**, mande o cabeçalho `Idempotency-Key` com um código único por envio, como um UUID. Se a resposta não chegar, repita com o mesmo código: a API devolve a candidatura que já existe, sem criar outra.
-- **Ao mudar etapa ou notas**, mande a `atualizadaEm` da candidatura que está na tela. Se a resposta for 409, ela mudou em outro lugar: busque de novo antes de repetir.
+- **Ao criar**, mande o cabeçalho `Idempotency-Key` com um código único por envio, como um UUID. Se a resposta não chegar, repita com o mesmo código e os mesmos dados: a API devolve o que já existe, sem criar outro.
+- **Ao mudar**, mande a `atualizadaEm` que está na tela: na candidatura, ao mudar etapa ou notas; na entrevista, ao remarcar ou cancelar. Se a resposta for 409, ela mudou em outro lugar: busque de novo antes de repetir.
+
+Uma entrevista guarda o `inicio` como instante, em milissegundos, e o `fuso` em que a pessoa marcou, com nome IANA, como `America/Sao_Paulo`. A consulta por período traz as entrevistas que tocam o período, sem as canceladas.
 
 ### Entrar com o Discord de verdade
 
@@ -99,8 +101,10 @@ Dez logins recusados do mesmo IP em 15 minutos bloqueiam novas tentativas dele p
 | `internal/config/` | Leitura e conferência das variáveis de ambiente |
 | `internal/database/` | Conexão, migrações e consultas do PostgreSQL |
 | `internal/discord/` | Conversa com o Discord, e o Discord de mentira |
+| `internal/interview/` | Entrevistas: marcar, remarcar, cancelar e consultar por período |
 | `internal/docs/` | A página do Swagger e o contrato publicado |
 | `internal/problem/` | Formato único de erro, o da RFC 9457 |
+| `internal/request/` | O que todo assunto repete: ler o corpo e a consulta, recusar e responder |
 | `internal/servidor/` | Servidor HTTP, rotas e registro dos pedidos |
 
 Cada assunto novo ganha a própria pasta em `internal/`, com os testes ao lado do código. Código novo e rotas são em inglês. Campos do JSON e mensagens para as pessoas são em português.

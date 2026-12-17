@@ -14,6 +14,7 @@ import (
 
 	"github.com/lucasmarujo/FastApply/backend/internal/database/queries"
 	"github.com/lucasmarujo/FastApply/backend/internal/problem"
+	"github.com/lucasmarujo/FastApply/backend/internal/request"
 )
 
 // edit changes the row it receives, or the history, and reports whether anything changed.
@@ -22,7 +23,7 @@ type edit func(ctx context.Context, q *queries.Queries, row *queries.FindApplica
 // change keeps the application locked from reading to saving, so two requests never work on the same state.
 func (a *Applications) change(w http.ResponseWriter, r *http.Request, accountID string, apply edit) {
 	ctx, id := r.Context(), r.PathValue("id")
-	if !uuidPattern.MatchString(id) {
+	if !request.IsUUID(id) {
 		a.fail(w, r, errNotFound)
 		return
 	}
@@ -36,10 +37,7 @@ func (a *Applications) change(w http.ResponseWriter, r *http.Request, accountID 
 		if row, err = find(ctx, q, id, accountID); err != nil {
 			return err
 		}
-		at := now()
-		if next := row.UpdatedAt.Add(time.Millisecond); at.Before(next) {
-			at = next
-		}
+		at := request.NextUpdate(row.UpdatedAt)
 		changed, err := apply(ctx, q, &row, at)
 		if err != nil || !changed {
 			return err
@@ -56,12 +54,12 @@ func (a *Applications) change(w http.ResponseWriter, r *http.Request, accountID 
 		a.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toResponse(row))
+	request.WriteJSON(w, http.StatusOK, toResponse(row))
 }
 
 // readSeen returns the version of the application that the person was looking at.
-func readSeen(body fields, wrong *[]problem.Field) int64 {
-	seen, ok := read[int64](body, "atualizadaEm")
+func readSeen(body request.Fields, wrong *[]problem.Field) int64 {
+	seen, ok := request.Read[int64](body, "atualizadaEm")
 	if !ok {
 		*wrong = append(*wrong, problem.Field{Name: "atualizadaEm", Message: "Envie a data que veio na candidatura, em milissegundos."})
 	}
@@ -69,18 +67,18 @@ func readSeen(body fields, wrong *[]problem.Field) int64 {
 }
 
 func (a *Applications) changeStage(w http.ResponseWriter, r *http.Request, accountID string) {
-	body, ok := readBody(w, r)
+	body, ok := request.Body(w, r)
 	if !ok {
 		return
 	}
 	var wrong []problem.Field
-	target, _ := read[string](body, "etapa")
+	target, _ := request.Read[string](body, "etapa")
 	if !slices.Contains(stages, target) {
-		wrong = append(wrong, oneOf("etapa", stages))
+		wrong = append(wrong, request.OneOf("etapa", stages))
 	}
 	seen := readSeen(body, &wrong)
 	if len(wrong) > 0 {
-		refuseFields(w, wrong)
+		request.RefuseFields(w, wrong)
 		return
 	}
 	a.change(w, r, accountID, func(ctx context.Context, q *queries.Queries, row *queries.FindApplicationRow, at time.Time) (bool, error) {
@@ -96,19 +94,19 @@ func (a *Applications) changeStage(w http.ResponseWriter, r *http.Request, accou
 }
 
 func (a *Applications) writeNotes(w http.ResponseWriter, r *http.Request, accountID string) {
-	body, ok := readBody(w, r)
+	body, ok := request.Body(w, r)
 	if !ok {
 		return
 	}
 	var wrong []problem.Field
-	notes, ok := read[string](body, "notas")
+	notes, ok := request.Read[string](body, "notas")
 	// PostgreSQL text cannot hold the zero character.
 	if !ok || utf8.RuneCountInString(notes) > maxNotes || strings.ContainsRune(notes, 0) {
 		wrong = append(wrong, problem.Field{Name: "notas", Message: fmt.Sprintf("Escreva um texto de até %d caracteres.", maxNotes)})
 	}
 	seen := readSeen(body, &wrong)
 	if len(wrong) > 0 {
-		refuseFields(w, wrong)
+		request.RefuseFields(w, wrong)
 		return
 	}
 	a.change(w, r, accountID, func(_ context.Context, _ *queries.Queries, row *queries.FindApplicationRow, _ time.Time) (bool, error) {
@@ -121,13 +119,13 @@ func (a *Applications) writeNotes(w http.ResponseWriter, r *http.Request, accoun
 }
 
 func (a *Applications) archive(w http.ResponseWriter, r *http.Request, accountID string) {
-	body, ok := readBody(w, r)
+	body, ok := request.Body(w, r)
 	if !ok {
 		return
 	}
-	archived, ok := read[bool](body, "arquivada")
+	archived, ok := request.Read[bool](body, "arquivada")
 	if !ok {
-		refuseFields(w, []problem.Field{{Name: "arquivada", Message: "Use true para arquivar ou false para voltar à lista."}})
+		request.RefuseFields(w, []problem.Field{{Name: "arquivada", Message: "Use true para arquivar ou false para voltar à lista."}})
 		return
 	}
 	a.change(w, r, accountID, func(_ context.Context, _ *queries.Queries, row *queries.FindApplicationRow, _ time.Time) (bool, error) {

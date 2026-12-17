@@ -13,6 +13,7 @@ import (
 	"github.com/lucasmarujo/FastApply/backend/internal/config"
 	"github.com/lucasmarujo/FastApply/backend/internal/discord"
 	"github.com/lucasmarujo/FastApply/backend/internal/docs"
+	"github.com/lucasmarujo/FastApply/backend/internal/interview"
 	"github.com/lucasmarujo/FastApply/backend/internal/problem"
 	"github.com/lucasmarujo/FastApply/backend/internal/servidor"
 )
@@ -38,7 +39,8 @@ func Routes(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger) []servidor.
 // accountRoutes are the ones that log a person in or need them logged in.
 func accountRoutes(cfg auth.Config, provider auth.Provider, pool *pgxpool.Pool, log *slog.Logger) []servidor.Route {
 	login := auth.New(cfg, provider, pool, log)
-	return append(login.Routes(), application.New(pool, login.Protect, log).Routes()...)
+	routes := append(login.Routes(), application.New(pool, login.Protect, log).Routes()...)
+	return append(routes, interview.New(pool, login.Protect, log).Routes()...)
 }
 
 // localOnly keeps a tunnel or a forwarded port from exposing the fake Discord, where anyone gets in.
