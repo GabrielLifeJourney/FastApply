@@ -1,0 +1,122 @@
+import { AnimatePresence, type PanInfo, useDragControls, type Variants } from 'motion/react'
+import * as m from 'motion/react-m'
+import { type ReactNode, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { cn } from '@/lib/cn'
+import { Alca } from './Alca'
+
+/**
+ * central: o modal no meio da tela (D01), que no mobile vira folha de baixo com alça (M11).
+ * lateral: o painel colado à direita (D03), que no mobile ocupa a tela inteira (M07).
+ */
+export type FormaDoDialogo = 'central' | 'lateral'
+
+type Props = {
+  aberto: boolean
+  aoFechar: () => void
+  forma: FormaDoDialogo
+  /** id do título dentro do conteúdo, que dá o nome do diálogo para o leitor de tela */
+  rotulo: string
+  className?: string
+  children: ReactNode
+}
+
+const CELULAR = '(max-width: 639px)'
+const ARRASTO_PARA_FECHAR = 120
+
+function ouvirTela(avisar: () => void) {
+  const consulta = matchMedia(CELULAR)
+  consulta.addEventListener('change', avisar)
+  return () => consulta.removeEventListener('change', avisar)
+}
+
+function useCelular() {
+  return useSyncExternalStore(ouvirTela, () => matchMedia(CELULAR).matches)
+}
+
+const SAIDA = { type: 'tween', ease: [0.4, 0, 1, 1], duration: 0.18 } as const
+
+const ENTRADA: Record<'central' | 'lateral' | 'folha' | 'pagina', Variants> = {
+  central: { fora: { opacity: 0, scale: 0.96, y: 12, transition: SAIDA }, dentro: { opacity: 1, scale: 1, y: 0 } },
+  lateral: { fora: { x: '100%', transition: SAIDA }, dentro: { x: 0 } },
+  folha: { fora: { y: '100%', transition: SAIDA }, dentro: { y: 0 } },
+  pagina: { fora: { x: '100%', transition: SAIDA }, dentro: { x: 0 } },
+}
+
+const PAINEL: Record<keyof typeof ENTRADA, string> = {
+  central: 'w-[min(520px,calc(100%-32px))] max-h-[calc(100dvh-32px)] rounded-[32px]',
+  lateral: 'fixed inset-y-0 right-0 w-[min(712px,100%)] rounded-l-[32px]',
+  folha: 'fixed inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[32px] pb-[env(safe-area-inset-bottom)]',
+  pagina: 'fixed inset-0 pt-[env(safe-area-inset-top)]',
+}
+
+/** Diálogo: modal nativo (foco preso, Esc fecha, fundo inerte) com a entrada e a saída do design. */
+export function Dialogo(props: Props) {
+  return <AnimatePresence>{props.aberto && <Camada {...props} />}</AnimatePresence>
+}
+
+function Camada({ aoFechar, forma, rotulo, className, children }: Props) {
+  const dialogo = useRef<HTMLDialogElement>(null)
+  const celular = useCelular()
+  const tipo = celular ? (forma === 'central' ? 'folha' : 'pagina') : forma
+  const arrasto = useDragControls()
+  const fechar = useRef(aoFechar)
+  useLayoutEffect(() => {
+    fechar.current = aoFechar
+  })
+
+  useLayoutEffect(() => {
+    const el = dialogo.current
+    const antes = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    el?.showModal()
+    return () => {
+      el?.close()
+      if (antes?.isConnected) antes.focus()
+    }
+  }, [])
+
+  const soltar = (_: unknown, info: PanInfo) => {
+    if (info.offset.y > ARRASTO_PARA_FECHAR || info.velocity.y > 600) fechar.current()
+  }
+
+  return (
+    <dialog
+      ref={dialogo}
+      aria-labelledby={rotulo}
+      onCancel={(e) => {
+        e.preventDefault()
+        fechar.current()
+      }}
+      className="fixed inset-0 m-0 grid h-dvh max-h-none w-full max-w-none place-items-center overflow-hidden bg-transparent p-0 text-texto-principal outline-none backdrop:bg-transparent"
+    >
+      <m.div
+        aria-hidden
+        data-testid="veu"
+        className="absolute inset-0 bg-superficie-veu"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0, transition: SAIDA }}
+        onClick={() => fechar.current()}
+      />
+      <m.div
+        variants={ENTRADA[tipo]}
+        initial="fora"
+        animate="dentro"
+        exit="fora"
+        drag={tipo === 'folha' ? 'y' : false}
+        dragListener={false}
+        dragControls={arrasto}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.6 }}
+        onDragEnd={soltar}
+        className={cn('relative flex flex-col overflow-hidden bg-superficie-cartao', PAINEL[tipo], className)}
+      >
+        {tipo === 'folha' && (
+          <div className="shrink-0 cursor-grab touch-none pt-3 pb-1 active:cursor-grabbing" onPointerDown={(e) => arrasto.start(e)}>
+            <Alca />
+          </div>
+        )}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+      </m.div>
+    </dialog>
+  )
+}

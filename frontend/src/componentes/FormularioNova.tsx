@@ -22,7 +22,7 @@ export function FormularioNova() {
   return (
     <form
       noValidate
-      className="grid gap-5 p-6 sm:p-8"
+      className="grid gap-5 p-6 max-sm:pt-3 sm:p-8"
       onSubmit={(e) => {
         e.preventDefault()
         setTentou(true)
@@ -35,7 +35,7 @@ export function FormularioNova() {
         <h2 id="titulo-modal" className="font-titulo text-[36px] leading-tight font-medium tracking-[-0.5px] text-texto-principal">
           Nova candidatura
         </h2>
-        <BotaoRedondo acao="fechar" aria-label="Fechar" onClick={fechar} />
+        <BotaoRedondo acao="fechar" aria-label="Fechar" onClick={fechar} className="max-sm:hidden" />
       </div>
       <p className="-mt-2 text-texto-suave texto-legenda">Para vagas que você enviou por fora do robô. Ela entra no quadro como Enviada.</p>
       <Campo
