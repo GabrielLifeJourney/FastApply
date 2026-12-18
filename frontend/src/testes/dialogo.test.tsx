@@ -52,6 +52,16 @@ describe('modais', () => {
     expect(abrir).toHaveFocus()
   })
 
+  it('devolve o foco à origem mesmo quando o clique não deu foco a ela', async () => {
+    montar()
+    const origem = screen.getByRole('button', { name: 'Abrir' })
+    expect(document.body).toHaveFocus()
+    act(() => useTela.getState().abrir({ tipo: 'candidatura', id: loja.candidaturas[0].id }, origem))
+    await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(origem).toHaveFocus()
+  })
+
   it('fecha ao clicar fora', async () => {
     montar()
     await userEvent.click(screen.getByRole('button', { name: 'Abrir' }))
@@ -70,6 +80,19 @@ describe('modais', () => {
 })
 
 describe('aviso', () => {
+  it('com um modal aberto, fica dentro dele, porque o resto da página está inerte', async () => {
+    montar()
+    const { id, etapa } = loja.candidaturas[0]
+    act(() => useTela.getState().abrir({ tipo: 'candidatura', id }))
+    act(() => useLoja.getState().mover(id, etapa === 'oferta' ? 'final' : 'oferta'))
+    const dialogo = screen.getByRole('dialog')
+    expect(dialogo).toContainElement(screen.getByRole('status', { hidden: true }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    await waitFor(() => expect(dialogo).not.toBeInTheDocument())
+    expect(screen.getByRole('status', { hidden: true })).toBeInTheDocument()
+  })
+
   it('mostra o aviso e desfaz a ação', async () => {
     montar()
     const { id, etapa } = loja.candidaturas[0]

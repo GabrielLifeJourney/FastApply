@@ -27,7 +27,7 @@ export function Busca() {
   const [aberta, setAberta] = useState(false)
   const [busca, setBusca] = useState('')
   const campo = useRef<HTMLInputElement>(null)
-  const caixa = useRef<HTMLDivElement>(null)
+  const caixa = useRef<HTMLElement>(null)
 
   useEffect(() => {
     const atalho = (e: KeyboardEvent) => {
@@ -57,10 +57,13 @@ export function Busca() {
         if (e.key === 'Escape') fechar()
       }}
     >
-      <div
+      {/* Recebe o foco quando o detalhe aberto por aqui fecha. No campo, o foco abriria a lista de novo. */}
+      <search
         ref={caixa}
+        tabIndex={-1}
+        aria-label="Buscar empresa ou tela"
         data-animar
-        className="flex h-11 items-center gap-2.5 rounded-full bg-superficie-cartao pr-[11px] pl-4 transition-shadow focus-within:shadow-[0_0_0_2px_var(--marca-ciano-claro)]"
+        className="flex h-11 items-center gap-2.5 rounded-full bg-superficie-cartao pr-[11px] pl-4 transition-shadow focus-within:shadow-[0_0_0_2px_var(--marca-ciano-claro)] outline-none"
       >
         <Animado icone={SearchIcon} className="size-4 shrink-0 text-texto-apagado" />
         <Command.Input
@@ -80,7 +83,7 @@ export function Busca() {
         <kbd className="hidden h-[22px] place-items-center rounded-md bg-superficie-elevada px-[7px] font-sans text-texto-apagado texto-micro sm:grid">
           {aberta ? 'Esc' : 'Ctrl K'}
         </kbd>
-      </div>
+      </search>
       <AnimatePresence>
         {aberta && (
           <m.div

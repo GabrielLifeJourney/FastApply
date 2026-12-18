@@ -1,8 +1,9 @@
-import { AnimatePresence, type PanInfo, useDragControls, type Variants } from 'motion/react'
+import { AnimatePresence, type PanInfo, useDragControls, useIsPresent, type Variants } from 'motion/react'
 import * as m from 'motion/react-m'
 import { type ReactNode, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { cn } from '@/lib/cn'
 import { Alca } from './Alca'
+import { useDialogoAberto } from './dialogoAberto'
 
 /**
  * central: o modal no meio da tela (D01), que no mobile vira folha de baixo com alça (M11).
@@ -16,6 +17,8 @@ type Props = {
   forma: FormaDoDialogo
   /** id do título dentro do conteúdo, que dá o nome do diálogo para o leitor de tela */
   rotulo: string
+  /** quem abriu, para receber o foco de volta; sem ele, volta para quem tinha o foco */
+  origem?: HTMLElement | null
   className?: string
   children: ReactNode
 }
@@ -54,7 +57,7 @@ export function Dialogo(props: Props) {
   return <AnimatePresence>{props.aberto && <Camada {...props} />}</AnimatePresence>
 }
 
-function Camada({ aoFechar, forma, rotulo, className, children }: Props) {
+function Camada({ aoFechar, forma, rotulo, origem, className, children }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null)
   const celular = useCelular()
   const tipo = celular ? (forma === 'central' ? 'folha' : 'pagina') : forma
@@ -64,9 +67,11 @@ function Camada({ aoFechar, forma, rotulo, className, children }: Props) {
     fechar.current = aoFechar
   })
 
-  // Quem tinha o foco ao abrir, lido já na renderização: um campo com autoFocus dentro do diálogo
-  // pega o foco antes dos efeitos rodarem, e aí o diálogo guardaria o próprio campo.
-  const [antes] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))
+  // Quem recebe o foco de volta. A origem vem primeiro, porque nem todo clique dá foco ao botão (Safari).
+  // O foco é lido já na renderização: um campo com autoFocus dentro do diálogo pega o foco antes
+  // dos efeitos rodarem, e aí o diálogo guardaria o próprio campo.
+  const [antes] = useState(() => origem ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null))
+  const presente = useIsPresent()
 
   useLayoutEffect(() => {
     const el = dialogo.current
@@ -76,6 +81,13 @@ function Camada({ aoFechar, forma, rotulo, className, children }: Props) {
       if (antes?.isConnected && !el?.contains(antes)) antes.focus()
     }
   }, [antes])
+
+  // Durante a saída o diálogo já não conta como aberto: o que estava dentro dele volta para a página.
+  useLayoutEffect(() => {
+    if (!presente) return
+    useDialogoAberto.setState({ dialogo: dialogo.current })
+    return () => useDialogoAberto.setState({ dialogo: null })
+  }, [presente])
 
   const soltar = (_: unknown, info: PanInfo) => {
     if (info.offset.y > ARRASTO_PARA_FECHAR || info.velocity.y > 600) fechar.current()
