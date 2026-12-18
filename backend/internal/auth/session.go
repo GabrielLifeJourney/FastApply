@@ -27,15 +27,27 @@ func current(ctx context.Context) queries.FindSessionRow {
 	return ctx.Value(sessionKey{}).(queries.FindSessionRow)
 }
 
+// requireSession lets in who has a live session, within the limit of requests of the account.
 func (a *Auth) requireSession(next http.HandlerFunc) http.Handler {
+	return a.withSession(a.limitAccount, next)
+}
+
+// sessionLimit answers the request itself and returns false when it does not fit.
+type sessionLimit func(w http.ResponseWriter, r *http.Request, session queries.FindSessionRow) bool
+
+func (a *Auth) withSession(fits sessionLimit, next http.HandlerFunc) http.Handler {
 	return noStore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := a.cookies.get(r, sessionCookie)
 		if !ok {
 			refuseSession(w)
 			return
 		}
+		if !a.mayLookUpSession(w, r) {
+			return
+		}
 		session, err := a.queries.FindSession(r.Context(), hashToken(token))
 		if errors.Is(err, pgx.ErrNoRows) {
+			a.countUnknownSession(r)
 			refuseSession(w)
 			return
 		}
@@ -43,7 +55,7 @@ func (a *Auth) requireSession(next http.HandlerFunc) http.Handler {
 			a.fail(w, r, err)
 			return
 		}
-		if !a.limitRequests(w, r, "conta:"+session.AccountID) {
+		if !fits(w, r, session) {
 			return
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, session)))

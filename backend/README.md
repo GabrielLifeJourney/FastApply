@@ -88,7 +88,7 @@ Dez logins recusados do mesmo IP em 15 minutos bloqueiam novas tentativas dele p
 
 ### Limite de pedidos
 
-Cada conta pode fazer 120 leituras e 30 escritas por minuto, contadas em separado (veja `API_LIMITE_LEITURAS` e `API_LIMITE_ESCRITAS`). O login, que ainda não tem conta, conta pelo IP. Quem passa do limite recebe `429` com o código `muitos_pedidos` e o `Retry-After` em segundos. Toda resposta limitada traz `RateLimit-Limit`, `RateLimit-Remaining` e `RateLimit-Reset`, para o portal saber quanto ainda cabe. O `/healthz` não tem limite.
+Cada conta pode fazer 120 leituras e 30 escritas por minuto, contadas em separado (veja `API_LIMITE_LEITURAS` e `API_LIMITE_ESCRITAS`). O login, que ainda não tem conta, conta pelo IP. Encerrar uma sessão conta por sessão, e sair não tem limite, para ninguém ficar preso na conta. Cookies de sessões que não existem contam pelo IP, com o mesmo número das leituras; depois disso, os pedidos com cookie desse IP são recusados sem consultar o banco. Quem passa do limite recebe `429` com o código `muitos_pedidos` e o `Retry-After` em segundos. Toda resposta limitada traz `RateLimit-Limit`, `RateLimit-Remaining` e `RateLimit-Reset`, para o portal saber quanto ainda cabe. O `/healthz` não tem limite.
 
 A contagem também fica na memória de cada processo: com mais de uma cópia da API, cada uma conta a sua parte.
 

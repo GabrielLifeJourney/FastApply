@@ -29,10 +29,37 @@ func TestAccountPastTheLimitWaitsAndOthersDoNot(t *testing.T) {
 		t.Errorf("Retry-After = %q", refused.Header.Get("Retry-After"))
 	}
 
-	// Writes count apart from reads.
-	first.wantStatus(http.StatusNotFound, http.MethodDelete, unknownSession)
-	first.wantStatus(http.StatusNotFound, http.MethodDelete, unknownSession)
-	wantProblem(t, first.do(http.MethodDelete, unknownSession), http.StatusTooManyRequests, "muitos_pedidos")
-
 	second.wantStatus(http.StatusOK, http.MethodGet, accountPath)
+}
+
+func TestEndingSessionsCountsPerSessionAndLeavingIsAlwaysPossible(t *testing.T) {
+	api := newAPI(t, auth.Limits{Reads: 4, Writes: 2})
+	stolen, owner := api.browser(t), api.browser(t)
+	stolen.login(maria)
+	owner.login(maria)
+
+	stolen.wantStatus(http.StatusNotFound, http.MethodDelete, unknownSession)
+	stolen.wantStatus(http.StatusNotFound, http.MethodDelete, unknownSession)
+	wantProblem(t, stolen.do(http.MethodDelete, unknownSession), http.StatusTooManyRequests, "muitos_pedidos")
+
+	// The same account in another browser still ends sessions, and the limited one still leaves.
+	owner.wantStatus(http.StatusNotFound, http.MethodDelete, unknownSession)
+	stolen.wantStatus(http.StatusNoContent, http.MethodPost, logoutPath)
+}
+
+func TestUnknownCookiesAreRefusedBeforeTheDatabase(t *testing.T) {
+	api := newAPI(t, auth.Limits{Reads: 4, Writes: 2})
+	const loop, other = "203.0.113.7", "203.0.113.8"
+	ask := func(ip string) *http.Response {
+		return api.browser(t).do(http.MethodGet, accountPath, "X-Forwarded-For", ip, "Cookie", "fa_sessao=unknown")
+	}
+	for range 4 {
+		wantProblem(t, ask(loop), http.StatusUnauthorized, "sem_sessao")
+	}
+	refused := ask(loop)
+	wantProblem(t, refused, http.StatusTooManyRequests, "muitos_pedidos")
+	if refused.Header.Get("Retry-After") == "" {
+		t.Error("no Retry-After")
+	}
+	wantProblem(t, ask(other), http.StatusUnauthorized, "sem_sessao")
 }

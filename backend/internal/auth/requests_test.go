@@ -56,6 +56,23 @@ func TestEachKeyHasItsOwnCount(t *testing.T) {
 	}
 }
 
+func TestPeekDoesNotCount(t *testing.T) {
+	q, clock := newClockedRequests()
+	for range 5 {
+		if v := q.peek("a", 2); !v.allowed || v.remaining != 2 {
+			t.Fatalf("peek = %+v", v)
+		}
+	}
+	takeTimes(q, "a", 2, 2)
+	if v := q.peek("a", 2); v.allowed || v.reset != time.Minute {
+		t.Errorf("full window = %+v", v)
+	}
+	clock.advance(time.Minute)
+	if !q.peek("a", 2).allowed {
+		t.Error("still refused after the minute")
+	}
+}
+
 func TestOldWindowsAreForgotten(t *testing.T) {
 	q, clock := newClockedRequests()
 	for i := range 1000 {

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/lucasmarujo/FastApply/backend/internal/database/queries"
 	"github.com/lucasmarujo/FastApply/backend/internal/problem"
 )
 
@@ -69,6 +70,23 @@ func (q *requests) take(key string, limit int) verdict {
 	return verdict{allowed: true, limit: limit, remaining: limit - found.count, reset: reset}
 }
 
+// peek says what take would, without counting anything.
+func (q *requests) peek(key string, limit int) verdict {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	now := q.now()
+	found := q.windows[key]
+	if found == nil || now.Sub(found.start) >= requestWindow {
+		return verdict{allowed: true, limit: limit, remaining: limit, reset: requestWindow}
+	}
+	return verdict{
+		allowed:   found.count < limit,
+		limit:     limit,
+		remaining: max(0, limit-found.count),
+		reset:     found.start.Add(requestWindow).Sub(now),
+	}
+}
+
 // sweep keeps the map from growing forever.
 func (q *requests) sweep(now time.Time) {
 	if now.Before(q.nextSweep) {
@@ -92,7 +110,11 @@ func (a *Auth) limitRequests(w http.ResponseWriter, r *http.Request, who string)
 	if isRead(r) {
 		kind, limit = ":leitura", a.limits.Reads
 	}
-	v := a.requests.take(who+kind, limit)
+	return answerLimit(w, a.requests.take(who+kind, limit))
+}
+
+// answerLimit tells the caller how much is left, and refuses the request when nothing is.
+func answerLimit(w http.ResponseWriter, v verdict) bool {
 	seconds := strconv.Itoa(int(math.Ceil(v.reset.Seconds())))
 	w.Header().Set("RateLimit-Limit", strconv.Itoa(v.limit))
 	w.Header().Set("RateLimit-Remaining", strconv.Itoa(v.remaining))
@@ -103,6 +125,37 @@ func (a *Auth) limitRequests(w http.ResponseWriter, r *http.Request, who string)
 	w.Header().Set("Retry-After", seconds)
 	problem.Write(w, http.StatusTooManyRequests, problem.TooManyRequests, "Muitos pedidos seguidos. Espere um pouco e tente de novo.")
 	return false
+}
+
+// limitAccount is the limit of almost every route: what the whole account asks for.
+func (a *Auth) limitAccount(w http.ResponseWriter, r *http.Request, session queries.FindSessionRow) bool {
+	return a.limitRequests(w, r, "conta:"+session.AccountID)
+}
+
+// limitEnding counts per session, so that neither a loop in the account nor a stolen cookie
+// in another browser keeps the person from ending sessions.
+func (a *Auth) limitEnding(w http.ResponseWriter, r *http.Request, session queries.FindSessionRow) bool {
+	return a.limitRequests(w, r, "encerrar:"+session.SessionID)
+}
+
+// noLimit is for leaving: the session ends with it, so nobody can repeat the request.
+func noLimit(http.ResponseWriter, *http.Request, queries.FindSessionRow) bool {
+	return true
+}
+
+func (a *Auth) unknownSessionKey(r *http.Request) string {
+	return "desconhecida:" + a.origin(r).String()
+}
+
+// mayLookUpSession refuses, before the database, an origin that keeps sending cookies of sessions that do not exist.
+// Only those count, so people sharing an address do not use up each other's limit by working normally.
+func (a *Auth) mayLookUpSession(w http.ResponseWriter, r *http.Request) bool {
+	v := a.requests.peek(a.unknownSessionKey(r), a.limits.Reads)
+	return v.allowed || answerLimit(w, v)
+}
+
+func (a *Auth) countUnknownSession(r *http.Request) {
+	a.requests.take(a.unknownSessionKey(r), a.limits.Reads)
 }
 
 // limitOrigin limits a route without a session by where the request comes from.

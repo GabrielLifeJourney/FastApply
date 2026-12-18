@@ -75,10 +75,10 @@ func (a *Auth) Routes() []servidor.Route {
 	return []servidor.Route{
 		{Pattern: "GET /v1/auth/discord", Handler: a.limitOrigin(a.limitAttempts(a.start))},
 		{Pattern: "GET " + CallbackPath, Handler: a.limitOrigin(a.limitAttempts(a.callback))},
-		{Pattern: "POST /v1/auth/logout", Handler: a.sameSite(a.requireSession(a.logout))},
+		{Pattern: "POST /v1/auth/logout", Handler: a.sameSite(a.withSession(noLimit, a.logout))},
 		{Pattern: "GET /v1/account", Handler: a.requireSession(a.account)},
 		{Pattern: "GET /v1/sessions", Handler: a.requireSession(a.listSessions)},
-		{Pattern: "DELETE /v1/sessions/{id}", Handler: a.sameSite(a.requireSession(a.endSession))},
+		{Pattern: "DELETE /v1/sessions/{id}", Handler: a.sameSite(a.withSession(a.limitEnding, a.endSession))},
 	}
 }
 

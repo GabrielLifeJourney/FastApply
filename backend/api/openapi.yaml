@@ -1285,6 +1285,8 @@ components:
     MuitosPedidos:
       description: |
         A conta passou do limite de pedidos por minuto: 120 leituras (GET) e 30 escritas, contadas em separado.
+        Encerrar uma sessão conta por sessão, e sair não gasta o limite.
+        Também responde assim ao IP que mandou cookies demais de sessões que não existem.
         Os cabeçalhos `RateLimit-*` vêm em toda resposta das rotas limitadas.
       headers:
         Retry-After:
