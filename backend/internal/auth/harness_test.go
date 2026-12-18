@@ -92,7 +92,8 @@ func (b *safeBuffer) String() string {
 	return b.buffer.String()
 }
 
-func newAPI(t *testing.T) *testAPI {
+// newAPI starts the API; limits, when given, replace the default requests per minute.
+func newAPI(t *testing.T, limits ...auth.Limits) *testAPI {
 	t.Helper()
 	api := &testAPI{
 		provider: &stubProvider{answers: map[string]answer{}},
@@ -103,6 +104,9 @@ func newAPI(t *testing.T) *testAPI {
 	log := slog.New(slog.NewJSONHandler(api.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	// One proxy, so that a test can pretend to come from any address.
 	cfg := auth.Config{PublicURL: parse(t, "http://localhost:8080"), PortalURL: parse(t, portal), Proxies: 1}
+	if len(limits) > 0 {
+		cfg.Limits = limits[0]
+	}
 	routes := auth.New(cfg, api.provider, api.pool, log).Routes()
 	server := httptest.NewServer(servidor.Novo(log, routes...).Handler)
 	t.Cleanup(server.Close)

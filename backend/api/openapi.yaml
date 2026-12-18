@@ -65,7 +65,7 @@ paths:
             Location:
               $ref: '#/components/headers/Location'
         '429':
-          $ref: '#/components/responses/MuitasTentativas'
+          $ref: '#/components/responses/MuitasTentativasOuPedidos'
   /v1/auth/discord/callback:
     get:
       tags: [Login]
@@ -108,7 +108,7 @@ paths:
             Location:
               $ref: '#/components/headers/Location'
         '429':
-          $ref: '#/components/responses/MuitasTentativas'
+          $ref: '#/components/responses/MuitasTentativasOuPedidos'
   /v1/auth/logout:
     post:
       tags: [Login]
@@ -122,6 +122,8 @@ paths:
           description: Sessão encerrada e cookie apagado.
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '403':
           $ref: '#/components/responses/OrigemRecusada'
         '500':
@@ -145,6 +147,8 @@ paths:
                   $ref: '#/components/schemas/Sessao'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '500':
           $ref: '#/components/responses/ErroInterno'
   /v1/sessions/{id}:
@@ -167,6 +171,8 @@ paths:
           description: Sessão encerrada.
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '403':
           $ref: '#/components/responses/OrigemRecusada'
         '404':
@@ -189,6 +195,8 @@ paths:
                 $ref: '#/components/schemas/Conta'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '500':
           $ref: '#/components/responses/ErroInterno'
   /v1/applications:
@@ -245,6 +253,8 @@ paths:
           $ref: '#/components/responses/DadosInvalidos'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '500':
           $ref: '#/components/responses/ErroInterno'
     post:
@@ -293,6 +303,8 @@ paths:
           $ref: '#/components/responses/DadosInvalidos'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '403':
           $ref: '#/components/responses/OrigemRecusada'
         '409':
@@ -331,6 +343,8 @@ paths:
                 $ref: '#/components/schemas/Candidatura'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '404':
           $ref: '#/components/responses/CandidaturaNaoEncontrada'
         '500':
@@ -368,6 +382,8 @@ paths:
           $ref: '#/components/responses/DadosInvalidos'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '403':
           $ref: '#/components/responses/OrigemRecusada'
         '404':
@@ -406,6 +422,8 @@ paths:
                 $ref: '#/components/schemas/Candidatura'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '403':
           $ref: '#/components/responses/OrigemRecusada'
         '404':
@@ -469,6 +487,8 @@ paths:
           $ref: '#/components/responses/DadosInvalidos'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '403':
           $ref: '#/components/responses/OrigemRecusada'
         '404':
@@ -512,6 +532,8 @@ paths:
           $ref: '#/components/responses/DadosInvalidos'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '403':
           $ref: '#/components/responses/OrigemRecusada'
         '404':
@@ -543,6 +565,8 @@ paths:
                   $ref: '#/components/schemas/Entrevista'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '404':
           $ref: '#/components/responses/CandidaturaNaoEncontrada'
         '500':
@@ -601,6 +625,8 @@ paths:
           $ref: '#/components/responses/DadosInvalidos'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '500':
           $ref: '#/components/responses/ErroInterno'
     post:
@@ -640,6 +666,8 @@ paths:
           $ref: '#/components/responses/DadosInvalidos'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '403':
           $ref: '#/components/responses/OrigemRecusada'
         '409':
@@ -694,6 +722,8 @@ paths:
                 $ref: '#/components/schemas/Entrevista'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '404':
           $ref: '#/components/responses/EntrevistaNaoEncontrada'
         '500':
@@ -741,6 +771,8 @@ paths:
           $ref: '#/components/responses/DadosInvalidos'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '403':
           $ref: '#/components/responses/OrigemRecusada'
         '404':
@@ -789,6 +821,8 @@ paths:
           $ref: '#/components/responses/DadosInvalidos'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '403':
           $ref: '#/components/responses/OrigemRecusada'
         '404':
@@ -835,6 +869,23 @@ components:
       name: __Host-fa_sessao
       description: Gravado pelo login, `HttpOnly`. Sem HTTPS, o nome é `fa_sessao`.
   headers:
+    Retry-After:
+      description: Segundos até poder tentar de novo.
+      required: true
+      schema:
+        type: integer
+    RateLimit-Limit:
+      description: Quantos pedidos deste tipo (leitura ou escrita) cabem no minuto.
+      schema:
+        type: integer
+    RateLimit-Remaining:
+      description: Quantos ainda cabem no minuto atual.
+      schema:
+        type: integer
+    RateLimit-Reset:
+      description: Segundos até o minuto atual acabar e a contagem recomeçar.
+      schema:
+        type: integer
     Location:
       description: Para onde o navegador vai.
       required: true
@@ -907,6 +958,7 @@ components:
             - nao_encontrado
             - origem_recusada
             - muitas_tentativas
+            - muitos_pedidos
             - erro_interno
             - dados_invalidos
             - validacao_falhou
@@ -1230,14 +1282,38 @@ components:
             status: 401
             detail: Entre para continuar.
             codigo: sem_sessao
-    MuitasTentativas:
-      description: Dez logins recusados deste IP em 15 minutos. Bloqueia novas tentativas por 15 minutos.
+    MuitosPedidos:
+      description: |
+        A conta passou do limite de pedidos por minuto: 120 leituras (GET) e 30 escritas, contadas em separado.
+        Encerrar uma sessão conta por sessão, e sair não gasta o limite.
+        Também responde assim ao IP que mandou cookies demais de sessões que não existem.
+        Os cabeçalhos `RateLimit-*` vêm em toda resposta das rotas limitadas.
       headers:
         Retry-After:
-          description: Segundos até poder tentar de novo.
-          required: true
+          $ref: '#/components/headers/Retry-After'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimit-Limit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimit-Remaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimit-Reset'
+      content:
+        application/problem+json:
           schema:
-            type: integer
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Too Many Requests
+            status: 429
+            detail: Muitos pedidos seguidos. Espere um pouco e tente de novo.
+            codigo: muitos_pedidos
+    MuitasTentativasOuPedidos:
+      description: |
+        Dez logins recusados deste IP em 15 minutos (`muitas_tentativas`, bloqueia por 15 minutos),
+        ou pedidos demais deste IP no minuto (`muitos_pedidos`).
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
       content:
         application/problem+json:
           schema:
