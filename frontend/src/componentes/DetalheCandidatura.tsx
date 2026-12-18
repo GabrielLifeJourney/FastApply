@@ -26,6 +26,7 @@ export function DetalheCandidatura({ id }: { id: string }) {
 
   return (
     <div className="flex min-h-full flex-col gap-6 p-6 sm:p-10">
+      <BotaoRedondo acao="voltar" aria-label="Voltar" onClick={fechar} className="sm:hidden" />
       <header className="flex items-start gap-5">
         <Avatar nome={empresa} tamanho="g" />
         <div className="min-w-0 flex-1">
@@ -36,7 +37,7 @@ export function DetalheCandidatura({ id }: { id: string }) {
             {cargo} · {plataforma}
           </p>
         </div>
-        <BotaoRedondo acao="fechar" aria-label="Fechar" onClick={fechar} />
+        <BotaoRedondo acao="fechar" aria-label="Fechar" onClick={fechar} className="max-sm:hidden" />
       </header>
 
       <div
