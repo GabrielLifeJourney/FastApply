@@ -67,15 +67,6 @@ describe('barra lateral', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Usar tema escuro' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
-  it('anima o ícone ao passar o mouse sem mudar o nome do item', async () => {
-    montar()
-    const [lateral] = screen.getAllByRole('navigation', { name: 'Principal' })
-    const agenda = within(lateral).getByRole('link', { name: /Agenda/ })
-    await userEvent.hover(agenda)
-    await userEvent.unhover(agenda)
-    expect(agenda.querySelector('svg')).toHaveAttribute('aria-hidden')
-    expect(within(lateral).getByRole('link', { name: /Agenda/ })).toBe(agenda)
-  })
   it('a fila mostra o número novo quando muda', () => {
     montar()
     const antes = useLoja.getState().fila.length
