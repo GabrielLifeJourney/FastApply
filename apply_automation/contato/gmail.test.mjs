@@ -3,7 +3,7 @@ import { mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { carregarToken, desconectar, ESCOPO_ENVIO, gerarPkce, montarUrlAutorizacao, obterAccessToken, salvarToken, trocarCodigo } from './gmail.mjs'
+import { carregarToken, desconectar, ESCOPO_ENVIO, esperarCodigo, gerarPkce, montarUrlAutorizacao, obterAccessToken, salvarToken, trocarCodigo } from './gmail.mjs'
 
 const caminho = () => join(mkdtempSync(join(tmpdir(), 'gmail-')), 'dados', 'gmail-token.json')
 const resposta = (dados) => async () => ({ ok: true, status: 200, json: async () => dados })
@@ -31,7 +31,7 @@ test('troca de código guarda refresh token e exige que ele venha', async () => 
 test('token salva local com permissão 600 e carrega de volta', () => {
   const arquivo = caminho()
   salvarToken({ refreshToken: 'r', accessToken: 'a', expiraEm: 1 }, arquivo)
-  assert.equal(statSync(arquivo).mode & 0o777, 0o600)
+  if (process.platform !== 'win32') assert.equal(statSync(arquivo).mode & 0o777, 0o600)
   assert.equal(carregarToken(arquivo).refreshToken, 'r')
   assert.equal(carregarToken(join(tmpdir(), 'nao-existe-gmail.json')), null)
 })
@@ -50,7 +50,28 @@ test('sem conexão devolve null e desconectar revoga e apaga', async () => {
   assert.equal(await obterAccessToken({ clientId: 'id', clientSecret: 's', caminho: arquivo }), null)
   salvarToken({ refreshToken: 'r' }, arquivo)
   let revogou = false
-  await desconectar({ caminho: arquivo, fetchImpl: async () => { revogou = true; return { ok: true } } })
+  assert.deepEqual(await desconectar({ caminho: arquivo, fetchImpl: async () => { revogou = true; return { ok: true } } }), { revogado: true })
   assert.equal(revogou, true)
   assert.equal(carregarToken(arquivo), null)
+})
+
+test('revogação que falha mantém o arquivo pra tentar de novo', async () => {
+  const arquivo = caminho()
+  salvarToken({ refreshToken: 'r' }, arquivo)
+  assert.deepEqual(await desconectar({ caminho: arquivo, fetchImpl: async () => ({ ok: false, status: 500 }) }), { revogado: false })
+  assert.equal(carregarToken(arquivo).refreshToken, 'r')
+  assert.deepEqual(await desconectar({ caminho: arquivo, fetchImpl: async () => { throw new Error('sem rede') } }), { revogado: false })
+  assert.equal(carregarToken(arquivo).refreshToken, 'r')
+})
+
+test('callback ignora pedido sem code e aceita o retorno certo depois', async () => {
+  const { porta, codigoPromise } = await esperarCodigo('estado-certo', { timeoutMs: 5000 })
+  await fetch(`http://127.0.0.1:${porta}/favicon.ico`)
+  await fetch(`http://127.0.0.1:${porta}/?code=abc&state=estado-certo`)
+  assert.equal(await codigoPromise, 'abc')
+})
+
+test('callback com tempo limite curto recusa sem travar', async () => {
+  const { codigoPromise } = await esperarCodigo('x', { timeoutMs: 50 })
+  await assert.rejects(codigoPromise, /Tempo esgotado/)
 })

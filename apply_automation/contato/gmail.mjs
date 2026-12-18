@@ -12,6 +12,8 @@
 
 import { createHash, randomBytes } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+// No Windows o chmod não restringe o arquivo do mesmo jeito; lá quem protege
+// é a pasta do usuário. O teste de permissão só roda fora do win32.
 import { createServer } from 'node:http'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -55,7 +57,7 @@ async function pedirToken(corpo, fetchImpl) {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(corpo),
   })
-  const dados = await resposta.json()
+  const dados = await resposta.json().catch(() => ({}))
   if (!resposta.ok) throw new Error(`Google recusou o token: ${dados.error ?? resposta.status}`)
   return dados
 }
@@ -73,7 +75,7 @@ export async function trocarCodigo({ codigo, verificador, clientId, clientSecret
     fetchImpl,
   )
   if (!dados.refresh_token) throw new Error('Google não devolveu refresh token; desconecte o app na conta e tente de novo')
-  return { refreshToken: dados.refresh_token, accessToken: dados.access_token, expiraEm: Date.now() + dados.expires_in * 1000 }
+  return { refreshToken: dados.refresh_token, accessToken: dados.access_token, expiraEm: Date.now() + (dados.expires_in ?? 3600) * 1000 }
 }
 
 export function salvarToken(token, caminho = caminhoToken()) {
@@ -101,38 +103,60 @@ export async function obterAccessToken({ clientId, clientSecret, caminho = camin
     { client_id: clientId, client_secret: clientSecret, refresh_token: token.refreshToken, grant_type: 'refresh_token' },
     fetchImpl,
   )
-  const renovado = { ...token, accessToken: dados.access_token, expiraEm: agora + dados.expires_in * 1000 }
+  const renovado = { refreshToken: dados.refresh_token ?? token.refreshToken, accessToken: dados.access_token, expiraEm: agora + (dados.expires_in ?? 3600) * 1000 }
   salvarToken(renovado, caminho)
   return renovado.accessToken
 }
 
+// Desconectar só apaga o arquivo se a revogação confirmar. Se falhar, o
+// token fica guardado pra tentar de novo e quem chama avisa a pessoa para
+// remover o acesso na conta Google, porque ele continua valendo.
 export async function desconectar({ caminho = caminhoToken(), fetchImpl = fetch }) {
   const token = carregarToken(caminho)
-  if (token?.refreshToken) {
-    await fetchImpl(URL_REVOGAR, {
+  if (!token?.refreshToken) {
+    rmSync(caminho, { force: true })
+    return { revogado: true }
+  }
+  try {
+    const resposta = await fetchImpl(URL_REVOGAR, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ token: token.refreshToken }),
-    }).catch(() => null)
+    })
+    if (!resposta.ok) return { revogado: false }
+  } catch {
+    return { revogado: false }
   }
   rmSync(caminho, { force: true })
+  return { revogado: true }
 }
 
 // Sobe um servidor local temporário só para receber o retorno do Google.
-export function esperarCodigo(estado) {
+// Pedido sem code nem error, tipo favicon, é ignorado sem fechar nada.
+export function esperarCodigo(estado, { timeoutMs = 5 * 60_000 } = {}) {
   let resolver, recusar
   const codigoPromise = new Promise((resolve, reject) => { resolver = resolve; recusar = reject })
   const servidor = createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1')
     const codigo = url.searchParams.get('code')
     const erro = url.searchParams.get('error')
+    if (!codigo && !erro) {
+      res.writeHead(204)
+      res.end()
+      return
+    }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
     res.end(codigo ? '<p>Gmail conectado. Pode fechar esta aba e voltar ao terminal.</p>' : '<p>Conexão cancelada. Pode fechar esta aba.</p>')
+    clearTimeout(tempoLimite)
     servidor.close()
     if (erro) recusar(new Error(`Google devolveu erro: ${erro}`))
     else if (url.searchParams.get('state') !== estado) recusar(new Error('Retorno com estado diferente do enviado; conexão recusada'))
     else resolver(codigo)
   })
+  const tempoLimite = setTimeout(() => {
+    servidor.close()
+    recusar(new Error('Tempo esgotado esperando a autorização no navegador'))
+  }, timeoutMs)
   return new Promise((resolve) => servidor.listen(0, '127.0.0.1', () => resolve({ porta: servidor.address().port, codigoPromise })))
 }
 
@@ -153,9 +177,14 @@ async function conectar(env = process.env) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const arquivoEnv = join(dirname(fileURLToPath(import.meta.url)), '..', '.env')
+  if (existsSync(arquivoEnv)) process.loadEnvFile(arquivoEnv)
   const comando = process.argv[2]
   if (comando === 'status') console.log(carregarToken() ? 'Gmail conectado neste computador.' : 'Gmail não conectado. Rode: node contato/gmail.mjs conectar')
-  else if (comando === 'desconectar') desconectar().then(() => console.log('Gmail desconectado e token revogado.'))
+  else if (comando === 'desconectar')
+    desconectar().then(({ revogado }) =>
+      console.log(revogado ? 'Gmail desconectado e token revogado.' : 'Não consegui revogar no Google, o acesso continua valendo. Remova o FastApply em myaccount.google.com/permissions e tente de novo.'),
+    )
   else if (comando === 'conectar') conectar().catch((e) => { console.error(e.message); process.exit(1) })
   else console.log('Uso: node contato/gmail.mjs conectar | status | desconectar')
 }
