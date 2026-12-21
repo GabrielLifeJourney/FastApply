@@ -109,8 +109,8 @@ export default function Candidaturas() {
         </div>
       ) : (
         <Suspense fallback={null}>
-          {/* A chave recomeça o quadro no primeiro lote quando o filtro muda. */}
-          {visao === 'quadro' ? <Quadro key={`${termo}|${plataforma}`} candidaturas={filtradas} /> : <Lista candidaturas={filtradas} />}
+          {/* O filtro recomeça cada coluna no primeiro lote, sem mexer na rolagem lateral. */}
+          {visao === 'quadro' ? <Quadro filtro={`${termo}|${plataforma}`} candidaturas={filtradas} /> : <Lista candidaturas={filtradas} />}
         </Suspense>
       )}
     </div>

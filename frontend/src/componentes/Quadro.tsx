@@ -170,7 +170,7 @@ function Coluna({ etapa, candidaturas }: { etapa: Etapa; candidaturas: Candidatu
   )
 }
 
-export default function Quadro({ candidaturas }: { candidaturas: Candidatura[] }) {
+export default function Quadro({ candidaturas, filtro = '' }: { candidaturas: Candidatura[]; filtro?: string }) {
   const mover = useLoja((s) => s.mover)
   const [arrastada, setArrastada] = useState<Candidatura | null>(null)
   const [quedaAnimada, setQuedaAnimada] = useState(true)
@@ -213,7 +213,7 @@ export default function Quadro({ candidaturas }: { candidaturas: Candidatura[] }
         )}
       >
         {ETAPAS.map((etapa) => (
-          <Coluna key={etapa} etapa={etapa} candidaturas={grupos[etapa]} />
+          <Coluna key={`${etapa}|${filtro}`} etapa={etapa} candidaturas={grupos[etapa]} />
         ))}
       </div>
       {/* Ao soltar, o cartão anima até a posição nova; ao cancelar, volta para a origem. */}
