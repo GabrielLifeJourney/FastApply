@@ -4,11 +4,12 @@ import { domMax, LazyMotion } from 'motion/react'
 import Quadro from '@/componentes/Quadro'
 import { type Candidatura, ETAPAS, type Etapa, NOME_ETAPA } from '@/dominio/tipos'
 import { useLoja } from '@/estado/loja'
+import Candidaturas from '@/telas/Candidaturas'
 
 const inicial = useLoja.getState()
 const LARGURA = 268
 const DISTANCIA = 280
-const ALTURA_CARTAO = 206
+const ALTURA_CARTAO = 136
 
 // jsdom não tem layout: põe as colunas lado a lado, cada uma com 800 px de altura.
 function retangulo(this: Element): DOMRect {
@@ -17,7 +18,7 @@ function retangulo(this: Element): DOMRect {
   const ehCartao = this.getAttribute('aria-roledescription') !== null
   const x = indice * DISTANCIA
   const y = ehCartao ? 60 : 0
-  const altura = ehCartao ? 196 : 800
+  const altura = ehCartao ? 128 : 800
   return { x, y, left: x, top: y, width: LARGURA, height: altura, right: x + LARGURA, bottom: y + altura, toJSON() {} } as DOMRect
 }
 
@@ -67,7 +68,8 @@ async function moverMouse(para: { clientX: number; clientY: number }) {
 async function soltarMouse(em: { clientX: number; clientY: number }) {
   await moverMouse(em)
   fireEvent.mouseUp(document, em)
-  await esperar()
+  // Por 50 ms depois de soltar, o dnd-kit engole cliques; sem esperar, o primeiro clique do teste seguinte se perde.
+  await act(() => new Promise((r) => setTimeout(r, 60)))
 }
 
 async function arrastarComTeclado(elemento: HTMLElement, fim: '[Space]' | '[Escape]') {
@@ -92,9 +94,6 @@ beforeAll(() => {
   // matches: true também liga o movimento reduzido, então a queda não anima e o teste não espera animação.
   window.matchMedia = ((media: string) => ({ matches: true, media, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(retangulo)
-  // A lista virtual lê o tamanho da rolagem por aqui; sem ele não mostra nenhum cartão.
-  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(800)
-  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(LARGURA)
 })
 afterEach(() => useLoja.setState(inicial, true))
 afterAll(() => vi.restoreAllMocks())
@@ -150,5 +149,46 @@ describe('quadro', () => {
     expect(etapaDe('a')).toBe('triagem')
     expect(contagem('triagem')).toBe('301')
     expect(rolagem.scrollTop).toBe(1000 + ALTURA_CARTAO)
+  })
+
+  it('mostra 20 por vez e o "Ver mais" traz o próximo lote', async () => {
+    montar(Array.from({ length: 45 }, (_, i) => cartao(`t${i}`, 'enviada')))
+    const cartoes = () => within(coluna('enviada')).getAllByRole('listitem')
+    expect(cartoes()).toHaveLength(20)
+    expect(contagem('enviada')).toBe('45')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ver mais (25 restantes)' }))
+    expect(cartoes()).toHaveLength(40)
+    expect(within(cartoes()[20]).getByRole('button')).toHaveFocus()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ver mais (5 restantes)' }))
+    expect(cartoes()).toHaveLength(45)
+    expect(screen.queryByRole('button', { name: /Ver mais/ })).toBeNull()
+  })
+
+  it('o cartão movido entra no topo de uma coluna com limite', async () => {
+    montar([cartao('movida', 'enviada'), ...Array.from({ length: 25 }, (_, i) => cartao(`t${i}`, 'triagem'))])
+    await pegarComMouse(cartaoDe('Empresa movida'))
+    await soltarMouse(centroDa('triagem'))
+    const cartoes = within(coluna('triagem')).getAllByRole('listitem')
+    expect(cartoes).toHaveLength(20)
+    expect(cartoes[0]).toHaveTextContent('Empresa movida')
+    expect(contagem('triagem')).toBe('26')
+    expect(screen.getByRole('button', { name: 'Ver mais (6 restantes)' })).toBeInTheDocument()
+  })
+
+  it('mudar a busca volta para o primeiro lote e conta só o filtrado', async () => {
+    const alfa = Array.from({ length: 50 }, (_, i) => ({ ...cartao(`a${i}`, 'enviada'), empresa: 'Alfa' }))
+    const beta = Array.from({ length: 10 }, (_, i) => ({ ...cartao(`b${i}`, 'enviada'), empresa: 'Beta' }))
+    useLoja.setState({ candidaturas: [...alfa, ...beta] })
+    render(
+      <LazyMotion features={domMax}>
+        <Candidaturas />
+      </LazyMotion>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver mais (40 restantes)' }))
+    await userEvent.type(screen.getByLabelText('Buscar empresa ou cargo'), 'Alfa')
+    expect(await screen.findByRole('button', { name: 'Ver mais (30 restantes)' })).toBeInTheDocument()
+    expect(contagem('enviada')).toBe('50')
   })
 })
