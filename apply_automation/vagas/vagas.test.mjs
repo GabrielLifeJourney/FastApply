@@ -610,6 +610,12 @@ test('cidades.json: filtrar sem cidades descarta presencial; com "Joinville" ace
   assert.equal(naCidade('JOINVILLE', ['joinville']), true)
   assert.equal(naCidade('Curitiba', ['Joinville']), false)
   assert.equal(naCidade('Remote', []), false)
+  assert.equal(naCidade('São José dos Pinhais, PR', ['São José']), false)
+  assert.equal(naCidade('Sao Jose, SC, Brazil', ['São José']), true)
+  assert.equal(naCidade('São José, PR', ['São José, SC']), false)
+  assert.equal(naCidade('Hybrid - Joinville/SC', ['Joinville']), true)
+  assert.equal(naCidade('Curitiba, PR | Joinville, SC', ['Joinville']), true)
+  assert.equal(naCidade('Embu-Guaçu, SP', ['Embu-Guaçu']), true)
 })
 
 test('cidades.json: lerCidades sem arquivo devolve null; arquivo quebrado ou lista vazia para dizendo o que corrigir', () => {

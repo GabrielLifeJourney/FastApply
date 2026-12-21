@@ -113,11 +113,24 @@ export function cargoConfigurado(titulo, { cargos = [], fora = [] } = {}) {
   return cargos.some(tem) && !fora.some(tem)
 }
 
-// O local da vaga cita uma das cidades, como palavras inteiras, sem diferença de maiúscula ou acento
-// ("Joinville, SC, Brasil" serve a "joinville"). shortcut: "São José" também casa com "São José dos Pinhais"; quem precisar separar escreve a cidade com o estado ("São José, SC").
+// Trechos de um local: "Hybrid - Joinville, SC" → [" hybrid ", " joinville ", " sc "]. " - " com espaço separa; "Embu-Guaçu" não.
+const trechos = (texto) =>
+  String(texto ?? '')
+    .split(/[,/()]|\s-\s/)
+    .map(comparavel)
+    .filter((trecho) => trecho.trim())
+
+// Algum local da vaga (separados por "|") tem um trecho igual à cidade, sem diferença de maiúscula ou acento: "Joinville,
+// SC, Brasil" serve a "joinville", e "São José dos Pinhais" não serve a "São José". A cidade escrita com o estado
+// ("São José, SC") exige o estado no mesmo local.
 export function naCidade(local, cidades) {
-  const alvo = comparavel(local)
-  return (cidades ?? []).some((cidade) => comparavel(cidade).trim() !== '' && alvo.includes(comparavel(cidade)))
+  const locais = String(local ?? '')
+    .split('|')
+    .map(trechos)
+  return (cidades ?? []).some((cidade) => {
+    const [nome, ...resto] = trechos(cidade)
+    return nome && locais.some((partes) => partes.includes(nome) && resto.every((parte) => partes.includes(parte)))
+  })
 }
 
 // Nome de arquivo seguro para o id da vaga (o mesmo do camaleao.mjs: "ashby:acme:x1" → "ashby-acme-x1").
