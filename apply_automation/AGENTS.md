@@ -47,17 +47,18 @@ Tudo da pessoa fica em `dados/` (ignorado pelo git). Os caminhos vêm do `.env`.
 - `dados/vagas/` (`VAGAS_DIR`): `empresas.json`, `vistas.json` (histórico que impede repetir vaga), `dias/`, `envios.json`, `descricoes/`, `captcha/` e a configuração da pessoa:
   - `respostas.json`: contato e respostas padrão das candidaturas;
   - `bloqueadas.json`: empresas em que ela nunca se candidata;
-  - `cargos.json`: os cargos que ela procura. Sem ele, vale o padrão de desenvolvimento de software.
+  - `cargos.json`: os cargos que ela procura. Sem ele, vale o padrão de desenvolvimento de software;
+  - `cidades.json`: as cidades em que ela aceita presencial ou híbrido. Sem ele, só vaga remota.
 - `dados/curriculos/` (`CURRICULO_DIR`): `base/` (`preamble.tex`, `resume-en.tex`, `resume-ptbr.tex`), `fatos.txt` e os `camaleoes/` gerados.
 - `dados/perfis/` (`NAV_PERFIS`): os perfis logados do navegador.
 
-Modelos em `bloqueadas.exemplo.json` e `cargos.exemplo.json`. A tabela do que dá para configurar está no README.
+Modelos em `bloqueadas.exemplo.json`, `cargos.exemplo.json` e `cidades.exemplo.json`. A tabela do que dá para configurar está no README.
 
 ## Rotina
 
 1. **Empresas.** `vagas.mjs empresas` refaz a lista (Who is hiring do HN, YC, agregadores e `extras.json`). `vagas.mjs descobrir --buscas 12` acha empresas novas pela busca Exa (precisa do `mcporter`).
 2. **Buscar.** `vagas.mjs buscar --dias 30 > /tmp/vagas.json` traz as vagas novas que passam no filtro e grava a descrição de cada uma.
-3. **Avaliar.** Para cada vaga, uma nota de 0 a 10 de aderência ao currículo da pessoa e uma linha do porquê. Descarte presencial, híbrido, remoto preso a país onde a pessoa não pode trabalhar e idioma que ela não fala.
+3. **Avaliar.** Para cada vaga, uma nota de 0 a 10 de aderência ao currículo da pessoa e uma linha do porquê. Descarte presencial e híbrido, a não ser que o local bata com uma cidade de `cidades.json`; descarte também remoto preso a país onde a pessoa não pode trabalhar e idioma que ela não fala.
 4. **Marcar.** `vagas.mjs marcar < /tmp/avaliadas.json`, com `"estado": "entregue"` ou `"descartada"` em cada vaga. Sem marcar, a vaga volta na próxima busca.
 5. **Currículo.** `camaleao.mjs fila --paralelo 3` gera o camaleão de cada vaga da fila.
 6. **Candidatar.** Para cada vaga de `vagas.mjs fila`, até o teto do `vagas.mjs placar`:

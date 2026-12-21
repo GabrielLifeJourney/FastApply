@@ -78,6 +78,23 @@ export function lerCargos(dir = process.env.VAGAS_DIR || '/dados/vagas') {
   return { cargos, fora: listaDeTextos(dados?.fora) }
 }
 
+// As cidades em que a pessoa aceita vaga presencial ou híbrida, em <dir>/cidades.json: ["Joinville", "Blumenau"].
+// Sem arquivo: null, e o robô segue só com vaga remota. Arquivo quebrado ou lista vazia para com erro: seguir só
+// com remoto em silêncio esconderia da pessoa que o arquivo dela não está valendo.
+export function lerCidades(dir = process.env.VAGAS_DIR || '/dados/vagas') {
+  const caminho = join(dir, 'cidades.json')
+  if (!existsSync(caminho)) return null
+  let lista
+  try {
+    lista = JSON.parse(readFileSync(caminho, 'utf8'))
+  } catch {
+    throw new Error(`${caminho} não é um JSON válido: corrija ou apague o arquivo para buscar só vaga remota`)
+  }
+  const cidades = listaDeTextos(lista)
+  if (!cidades.length) throw new Error(`${caminho} precisa de uma lista com pelo menos uma cidade, ex.: ["Joinville"], ou apague o arquivo`)
+  return cidades
+}
+
 function comparavel(texto) {
   const limpo = String(texto ?? '')
     .toLowerCase()
@@ -94,6 +111,26 @@ export function cargoConfigurado(titulo, { cargos = [], fora = [] } = {}) {
   const alvo = comparavel(titulo)
   const tem = (termo) => comparavel(termo).trim() !== '' && alvo.includes(comparavel(termo))
   return cargos.some(tem) && !fora.some(tem)
+}
+
+// Trechos de um local: "Hybrid - Joinville, SC" → [" hybrid ", " joinville ", " sc "]. " - " com espaço separa; "Embu-Guaçu" não.
+const trechos = (texto) =>
+  String(texto ?? '')
+    .split(/[,/()]|\s-\s/)
+    .map(comparavel)
+    .filter((trecho) => trecho.trim())
+
+// Algum local da vaga (separados por "|") tem um trecho igual à cidade, sem diferença de maiúscula ou acento: "Joinville,
+// SC, Brasil" serve a "joinville", e "São José dos Pinhais" não serve a "São José". A cidade escrita com o estado
+// ("São José, SC") exige o estado no mesmo local.
+export function naCidade(local, cidades) {
+  const locais = String(local ?? '')
+    .split('|')
+    .map(trechos)
+  return (cidades ?? []).some((cidade) => {
+    const [nome, ...resto] = trechos(cidade)
+    return nome && locais.some((partes) => partes.includes(nome) && resto.every((parte) => partes.includes(parte)))
+  })
 }
 
 // Nome de arquivo seguro para o id da vaga (o mesmo do camaleao.mjs: "ashby:acme:x1" → "ashby-acme-x1").

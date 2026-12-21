@@ -20,7 +20,7 @@ Procurar emprego virou trabalho repetitivo: achar a vaga, ajustar o currículo, 
 
 O FastApply faz essa parte. Ele **acha vagas, adapta o currículo para cada uma, envia a candidatura, fala com o recrutador e mostra o andamento num portal**. A pessoa fica com o que só ela pode fazer: conversar, se preparar e escolher.
 
-**Para quem é:** 🟡 pessoas de tecnologia no Brasil que procuram vaga remota, aqui ou fora.
+**Para quem é:** 🟡 pessoas de tecnologia no Brasil que procuram vaga remota, aqui ou fora (e, se listarem cidades em `cidades.json`, presencial ou híbrida nelas).
 
 **Modelo:** o FastApply é **open source**, com [licença MIT](LICENSE), e não tem fins lucrativos. Qualquer pessoa pode usar, estudar e contribuir.
 

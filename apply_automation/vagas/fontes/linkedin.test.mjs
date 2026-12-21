@@ -1,7 +1,7 @@
 // Testes da fonte LinkedIn, sem rede e sem navegador: node --test fontes/linkedin.test.mjs
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -521,4 +521,67 @@ test('enviar sem login ou sem currículo não tenta', async () => {
   assert.equal(semPdf.resultado, 'erro-campos')
   assert.equal(falso.log.length, 0)
   assert.ok(!existsSync(join(PASTA, 'nao-existe.pdf')))
+})
+
+test('cidades.json: sem arquivo as buscas são as de hoje (só remoto); lerCidades para com mensagem clara se quebrado', () => {
+  const caminho = join(PASTA, 'cidades.json')
+  assert.equal(li.lerCidades(), null)
+  assert.deepEqual(li.buscasDaRodada(null, null), li.buscasDaRodada())
+  assert.ok(li.buscasDaRodada().every((b) => !b.presencial))
+  try {
+    writeFileSync(caminho, '[ quebrado')
+    assert.throws(() => li.lerCidades(), /cidades\.json não é um JSON válido/)
+    writeFileSync(caminho, '[]')
+    assert.throws(() => li.lerCidades(), /pelo menos uma cidade/)
+    writeFileSync(caminho, JSON.stringify({ cidade: 'Joinville' }))
+    assert.throws(() => li.lerCidades(), /pelo menos uma cidade/)
+    writeFileSync(caminho, JSON.stringify([' Joinville ', '']))
+    assert.deepEqual(li.lerCidades(), ['Joinville'])
+  } finally {
+    rmSync(caminho, { force: true })
+  }
+})
+
+test('cidades.json: além do remoto, busca presencial e híbrido (f_WT=1,3) em cada cidade, sem geoId', () => {
+  const cargos = { cargos: ['backend engineer'], fora: [] }
+  const buscas = li.buscasDaRodada(cargos, ['Joinville'])
+  assert.deepEqual(
+    buscas.slice(0, 2).map((b) => b.local),
+    ['Brazil', 'Worldwide'],
+  )
+  const presencial = { termo: 'backend engineer', local: 'Joinville', presencial: true }
+  assert.deepEqual(buscas.at(-1), presencial)
+  const url = new URL(li.urlDaBusca(presencial))
+  assert.equal(url.searchParams.get('f_WT'), '1,3')
+  assert.equal(url.searchParams.get('location'), 'Joinville')
+  assert.equal(url.searchParams.has('geoId'), false)
+  assert.equal(new URL(li.urlDaBusca(buscas[0])).searchParams.get('f_WT'), '2')
+})
+
+test('cidades.json: vaga presencial em Joinville entra como não remota; a de Curitiba é descartada', async () => {
+  const busca = [
+    cartao({ id: '3001', titulo: 'Backend Engineer', empresa: 'Acme', slug: 'acme', local: 'Joinville, Santa Catarina, Brasil', data: hojeSp }),
+    cartao({ id: '3002', titulo: 'Software Engineer', empresa: 'Beta', slug: 'beta', local: 'Curitiba, Paraná, Brasil', data: hojeSp }),
+  ].join('')
+  const chamadas = []
+  const fetchFn = fetchFalso(
+    [
+      [/seeMoreJobPostings/, (url) => ({ html: new URL(url).searchParams.get('start') === '0' ? busca : '' })],
+      [/jobPosting\/3001/, { html: pagina({ empresa: 'Acme', slug: 'acme' }) }],
+    ],
+    chamadas,
+  )
+  const vagas = await li.buscar({
+    dias: 1,
+    fetchFn,
+    dormir: semPausa,
+    pausaMs: [0, 0],
+    cidades: ['joinville'],
+    buscas: [{ termo: 'backend engineer', local: 'Joinville', presencial: true }],
+  })
+  assert.deepEqual(
+    vagas.map((v) => [v.id, v.remoto]),
+    [['linkedin:acme:3001', false]],
+  )
+  assert.ok(!chamadas.some((u) => /jobPosting\/3002/.test(u)))
 })

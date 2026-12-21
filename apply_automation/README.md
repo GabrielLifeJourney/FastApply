@@ -39,12 +39,14 @@ Nada de uma pessoa fica no código: as regras são suas e moram em `VAGAS_DIR` (
 | ------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------- |
 | Empresas bloqueadas                   | `bloqueadas.json` (modelo em `bloqueadas.exemplo.json`) | Nenhuma empresa bloqueada                                       |
 | Cargos e termos de busca              | `cargos.json` (modelo em `cargos.exemplo.json`)         | Padrão de desenvolvimento de software (backend, full stack, IA) |
+| Cidades para presencial ou híbrido    | `cidades.json` (modelo em `cidades.exemplo.json`)       | Só vaga remota                                                  |
 | Nome do PDF anexado                   | `CURRICULO_PDF_NOME`                                    | `Resume.pdf`                                                    |
 | Agente do camaleão                    | `CAMALEAO_AGENTE` e `CAMALEAO_AGENTE_ARGS`              | Claude Code (`CLAUDE_BIN`, `CAMALEAO_MODELO`)                   |
 | Ferramentas obrigatórias no currículo | `CAMALEAO_FERRAMENTAS`                                  | Nenhuma                                                         |
 
 - `bloqueadas.json` é uma lista de nomes ou slugs (`["empresa-onde-trabalho"]`). Vale em todas as fontes e de novo na página, logo antes do clique final. Grafia não importa: `Acme Tech`, `ACME-TECH` e `acmetech` são a mesma.
 - `cargos.json` tem `cargos` (o que buscar, em qualquer idioma) e `fora` (o que descartar, opcional). Os cargos viram os termos de busca do LinkedIn, da Gupy e da descoberta de empresas, e o filtro do título.
+- `cidades.json` é uma lista de cidades (`["Joinville"]`) em que você aceita vaga presencial ou híbrida. O LinkedIn e a Gupy passam a buscar também nelas, além do remoto de sempre, e o filtro só deixa passar a vaga que cita uma das cidades (maiúscula e acento não importam). Sem o arquivo, só vaga remota.
 - Arquivo quebrado (JSON inválido, lista vazia) para o robô com uma mensagem dizendo o que corrigir: ele nunca segue em silêncio com regras que você não escolheu.
 
 ## Herdado do uso pessoal (a generalizar)

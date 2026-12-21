@@ -21,7 +21,14 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { cargoConfigurado, empresaBloqueada, lerBloqueadas as lerBloqueadasComum, lerCargos as lerCargosComum } from './comum.mjs'
+import {
+  cargoConfigurado,
+  empresaBloqueada,
+  lerBloqueadas as lerBloqueadasComum,
+  lerCargos as lerCargosComum,
+  lerCidades as lerCidadesComum,
+  naCidade,
+} from './comum.mjs'
 
 export const nome = 'gupy'
 
@@ -61,6 +68,7 @@ const dir = () => process.env.VAGAS_DIR || '/dados/vagas'
 export { normalizarEmpresa, empresaBloqueada } from './comum.mjs'
 export const lerBloqueadas = () => lerBloqueadasComum(dir())
 export const lerCargos = () => lerCargosComum(dir())
+export const lerCidades = () => lerCidadesComum(dir())
 
 // Algum dos nomes (nome da página de carreira, subdomínio, nome lido da tela) é de empresa bloqueada?
 export function algumBloqueado(nomes, bloqueadas) {
@@ -174,8 +182,8 @@ export function normalizarGupy(item) {
   }
 }
 
-// Filtro da fonte: remoto, publicada nos últimos `dias`, cargo, tipo de vaga e empresa bloqueada; sem repetir id.
-export function filtrarGupy(itens, { dias = 3, agora = Date.now(), bloqueadas = [], cargos = null } = {}) {
+// Filtro da fonte: remoto (ou presencial e híbrida em uma das `cidades`), publicada nos últimos `dias`, cargo, tipo de vaga e empresa bloqueada; sem repetir id.
+export function filtrarGupy(itens, { dias = 3, agora = Date.now(), bloqueadas = [], cargos = null, cidades = null } = {}) {
   const limite = agora - dias * 24 * 60 * 60 * 1000
   const vistas = new Set()
   const saida = []
@@ -183,7 +191,7 @@ export function filtrarGupy(itens, { dias = 3, agora = Date.now(), bloqueadas = 
     const vaga = normalizarGupy(item)
     if (!vaga || vistas.has(vaga.id)) continue
     vistas.add(vaga.id)
-    if (!vaga.remoto || TIPOS_FORA.has(vaga.tipo)) continue
+    if (!(vaga.remoto || naCidade(vaga.local, cidades)) || TIPOS_FORA.has(vaga.tipo)) continue
     const quando = Date.parse(vaga.publicada ?? '')
     if (!Number.isFinite(quando) || quando < limite) continue
     if (!cargoGupy(vaga.titulo, cargos)) continue
@@ -194,8 +202,11 @@ export function filtrarGupy(itens, { dias = 3, agora = Date.now(), bloqueadas = 
   return saida.sort((a, b) => Date.parse(b.publicada) - Date.parse(a.publicada))
 }
 
-async function pagina(termo, offset, buscarJson) {
-  const url = `${API}?jobName=${encodeURIComponent(termo)}&workplaceType=remote&limit=${POR_PAGINA}&offset=${offset}`
+// Sem cidade, só remoto. Com cidade, a API filtra por `city` e traz qualquer modelo; quem não é remoto só passa no
+// filtrarGupy se citar a cidade.
+async function pagina(termo, offset, buscarJson, cidade = null) {
+  const filtro = cidade ? `city=${encodeURIComponent(cidade)}` : 'workplaceType=remote'
+  const url = `${API}?jobName=${encodeURIComponent(termo)}&${filtro}&limit=${POR_PAGINA}&offset=${offset}`
   return buscarJson(url)
 }
 
@@ -219,6 +230,7 @@ export async function buscar({
   dias = 3,
   limite = undefined,
   cargos = lerCargos(),
+  cidades = lerCidades(),
   termos = cargos?.cargos ?? TERMOS,
   agora = Date.now(),
   bloqueadas = lerBloqueadas(),
@@ -226,16 +238,17 @@ export async function buscar({
 } = {}) {
   const corte = agora - dias * 24 * 60 * 60 * 1000
   const itens = []
-  for (const termo of termos) {
+  const consultas = [...termos.map((termo) => ({ termo })), ...(cidades ?? []).flatMap((cidade) => termos.map((termo) => ({ termo, cidade })))]
+  for (const { termo, cidade } of consultas) {
     for (let p = 0; p < PAGINAS_MAX; p++) {
-      const dados = await pagina(termo, p * POR_PAGINA, buscarJson)
+      const dados = await pagina(termo, p * POR_PAGINA, buscarJson, cidade)
       const lista = Array.isArray(dados?.data) ? dados.data : []
       itens.push(...lista)
       const ultima = Date.parse(lista.at(-1)?.publishedDate ?? '')
       if (lista.length < POR_PAGINA || !Number.isFinite(ultima) || ultima < corte) break
     }
   }
-  const vagas = filtrarGupy(itens, { dias, agora, bloqueadas, cargos })
+  const vagas = filtrarGupy(itens, { dias, agora, bloqueadas, cargos, cidades })
   return Number.isFinite(limite) && limite > 0 ? vagas.slice(0, limite) : vagas
 }
 
