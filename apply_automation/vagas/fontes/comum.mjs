@@ -78,6 +78,23 @@ export function lerCargos(dir = process.env.VAGAS_DIR || '/dados/vagas') {
   return { cargos, fora: listaDeTextos(dados?.fora) }
 }
 
+// As cidades em que a pessoa aceita vaga presencial ou híbrida, em <dir>/cidades.json: ["Joinville", "Blumenau"].
+// Sem arquivo: null, e o robô segue só com vaga remota. Arquivo quebrado ou lista vazia para com erro: seguir só
+// com remoto em silêncio esconderia da pessoa que o arquivo dela não está valendo.
+export function lerCidades(dir = process.env.VAGAS_DIR || '/dados/vagas') {
+  const caminho = join(dir, 'cidades.json')
+  if (!existsSync(caminho)) return null
+  let lista
+  try {
+    lista = JSON.parse(readFileSync(caminho, 'utf8'))
+  } catch {
+    throw new Error(`${caminho} não é um JSON válido: corrija ou apague o arquivo para buscar só vaga remota`)
+  }
+  const cidades = listaDeTextos(lista)
+  if (!cidades.length) throw new Error(`${caminho} precisa de uma lista com pelo menos uma cidade, ex.: ["Joinville"], ou apague o arquivo`)
+  return cidades
+}
+
 function comparavel(texto) {
   const limpo = String(texto ?? '')
     .toLowerCase()
@@ -94,6 +111,13 @@ export function cargoConfigurado(titulo, { cargos = [], fora = [] } = {}) {
   const alvo = comparavel(titulo)
   const tem = (termo) => comparavel(termo).trim() !== '' && alvo.includes(comparavel(termo))
   return cargos.some(tem) && !fora.some(tem)
+}
+
+// O local da vaga cita uma das cidades, como palavras inteiras, sem diferença de maiúscula ou acento
+// ("Joinville, SC, Brasil" serve a "joinville"). shortcut: "São José" também casa com "São José dos Pinhais"; quem precisar separar escreve a cidade com o estado ("São José, SC").
+export function naCidade(local, cidades) {
+  const alvo = comparavel(local)
+  return (cidades ?? []).some((cidade) => comparavel(cidade).trim() !== '' && alvo.includes(comparavel(cidade)))
 }
 
 // Nome de arquivo seguro para o id da vaga (o mesmo do camaleao.mjs: "ashby:acme:x1" → "ashby-acme-x1").

@@ -22,7 +22,7 @@ import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { caminhoDescricao, cargoConfigurado, empresaBloqueada, lerBloqueadas, lerCargos, normalizarEmpresa } from './fontes/comum.mjs'
+import { caminhoDescricao, cargoConfigurado, empresaBloqueada, lerBloqueadas, lerCargos, lerCidades, naCidade, normalizarEmpresa } from './fontes/comum.mjs'
 
 export const DIR = process.env.VAGAS_DIR || '/dados/vagas'
 const HN_MESES = 12
@@ -398,17 +398,20 @@ function chaveEmpresa(vaga) {
 // Filtro do dia: cargo, remoto, região possível do Brasil, publicada nos últimos `dias`, nunca vista, sem
 // intermediário nem empresa bloqueada (pelo nome e pelo slug, de bloqueadas.json), a mesma vaga em várias cidades ou
 // países vale uma (título base + empresa, em qualquer fonte), e no máximo `porEmpresa` por empresa. `cargos`: os de
-// cargos.json (null usa o padrão).
-export function filtrar(vagas, { vistas = {}, dias = 3, agora = Date.now(), porEmpresa = POR_EMPRESA, bloqueadas = [], cargos = null } = {}) {
+// cargos.json (null usa o padrão). `cidades`: as de cidades.json; vaga presencial ou híbrida só passa se o local
+// citar uma delas (sem cidades, só remota).
+export function filtrar(vagas, { vistas = {}, dias = 3, agora = Date.now(), porEmpresa = POR_EMPRESA, bloqueadas = [], cargos = null, cidades = null } = {}) {
   const limite = agora - dias * 24 * 60 * 60 * 1000
   const unicas = new Map()
   for (const vaga of vagas) {
     if (!vaga.titulo || !vaga.url || vistas[vaga.id] || vistas[vaga.url]) continue
     if (intermediario(vaga) || empresaBloqueada(vaga.empresa, bloqueadas) || empresaBloqueada(vaga.slug, bloqueadas)) continue
-    if (!cargoServe(vaga.titulo, cargos) || !vaga.remoto) continue
+    const presencialNaCidade = !vaga.remoto && naCidade(vaga.local, cidades)
+    if (!cargoServe(vaga.titulo, cargos) || !(vaga.remoto || presencialNaCidade)) continue
     const quando = Date.parse(vaga.publicada ?? '')
     if (!Number.isFinite(quando) || quando < limite) continue
-    const onde = regiao(vaga.local)
+    // Na cidade da pessoa a região não vale: "Joinville, SC" pareceria estado dos EUA.
+    const onde = presencialNaCidade ? 'latam' : regiao(vaga.local)
     if (onde === 'eua') continue
     // A mesma vaga repetida em vários locais fica uma só, a da melhor região.
     const chave = `${chaveEmpresa(vaga)}:${tituloBase(vaga.titulo)}`
@@ -781,6 +784,7 @@ function guardarDescricoes(vagas) {
 async function buscar(dias, { limite = 200, comFontes = true } = {}) {
   const bloqueadas = lerBloqueadas(DIR)
   const cargos = lerCargos(DIR)
+  const cidades = lerCidades(DIR)
   const { empresas = [] } = ler('empresas.json', {})
   if (!empresas.length) throw new Error('empresas.json vazio: rode "node vagas.mjs empresas" antes')
   const [respostas, plugaveis] = await Promise.all([
@@ -795,7 +799,7 @@ async function buscar(dias, { limite = 200, comFontes = true } = {}) {
     comFontes ? carregarFontes().then((fontes) => buscarNasFontes(fontes, { dias, limite })) : { vagas: [], relatorio: {} },
   ])
   const todas = [...respostas.flat(), ...plugaveis.vagas]
-  const filtradas = filtrar(todas, { vistas: ler('vistas.json', {}), dias, bloqueadas, cargos })
+  const filtradas = filtrar(todas, { vistas: ler('vistas.json', {}), dias, bloqueadas, cargos, cidades })
   // Descrição que a lista não traz (SmartRecruiters): busca o detalhe só das que passaram no filtro.
   await emLotes(
     filtradas.filter((vaga) => !vaga.descricao && FONTES[vaga.ats]?.detalhar),

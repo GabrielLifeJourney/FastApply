@@ -457,3 +457,55 @@ test('classificarTela: diálogo de opcionais não respondidas confirma com "Envi
   assert.equal(t.tela, 'avancar')
   assert.equal(t.botao.seletor, 'e')
 })
+
+test('cidades.json: sem cidades o filtro é o de hoje; presencial e híbrida só passam na cidade da pessoa', () => {
+  const presencial = (id, city) => item({ id, workplaceType: 'on-site', isRemoteWork: false, city, state: 'SC' })
+  const itens = [item({ id: 1 }), presencial(2, 'Joinville'), presencial(3, 'Curitiba')]
+  const ids = (cidades) =>
+    gupy
+      .filtrarGupy(itens, { dias: 3, agora: AGORA, bloqueadas: [], cidades })
+      .map((v) => v.id)
+      .sort()
+  assert.deepEqual(ids(null), ['gupy:acme:1'])
+  assert.deepEqual(ids(['joinville']), ['gupy:acme:1', 'gupy:acme:2'])
+  const hibrida = item({ id: 4, workplaceType: 'hybrid', isRemoteWork: false, city: 'Joinville' })
+  assert.deepEqual(
+    gupy.filtrarGupy([hibrida], { dias: 3, agora: AGORA, bloqueadas: [], cidades: ['Joinville'] }).map((v) => v.remoto),
+    [false],
+  )
+})
+
+test('cidades.json: buscar pede o remoto de hoje e, a mais, cada cargo por city=<cidade>', async () => {
+  const pedidas = []
+  const buscarJson = async (url) => {
+    pedidas.push(url)
+    if (!url.includes('offset=0')) return { data: [] }
+    return url.includes('city=') ? { data: [item({ id: 7, workplaceType: 'on-site', isRemoteWork: false, city: 'Joinville' })] } : { data: [item({ id: 1 })] }
+  }
+  const base = 'https://portal.gupy.io/api/job-search/jobs?jobName=python'
+  const semCidade = await gupy.buscar({ dias: 3, agora: AGORA, termos: ['python'], bloqueadas: [], cidades: null, buscarJson })
+  assert.deepEqual(pedidas, [`${base}&workplaceType=remote&limit=100&offset=0`])
+  assert.deepEqual(
+    semCidade.map((v) => v.id),
+    ['gupy:acme:1'],
+  )
+  pedidas.length = 0
+  const vagas = await gupy.buscar({ dias: 3, agora: AGORA, termos: ['python'], bloqueadas: [], cidades: ['Joinville'], buscarJson })
+  assert.deepEqual(pedidas, [`${base}&workplaceType=remote&limit=100&offset=0`, `${base}&city=Joinville&limit=100&offset=0`])
+  assert.deepEqual(vagas.map((v) => v.id).sort(), ['gupy:acme:1', 'gupy:acme:7'])
+})
+
+test('cidades.json: arquivo quebrado ou lista vazia para com mensagem clara', () => {
+  const caminho = join(PASTA, 'cidades.json')
+  assert.equal(gupy.lerCidades(), null)
+  try {
+    writeFileSync(caminho, '[ quebrado')
+    assert.throws(() => gupy.lerCidades(), /cidades\.json não é um JSON válido/)
+    writeFileSync(caminho, '[]')
+    assert.throws(() => gupy.lerCidades(), /pelo menos uma cidade/)
+    writeFileSync(caminho, '["Joinville"]')
+    assert.deepEqual(gupy.lerCidades(), ['Joinville'])
+  } finally {
+    rmSync(caminho, { force: true })
+  }
+})
