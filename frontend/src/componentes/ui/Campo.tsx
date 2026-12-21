@@ -17,7 +17,7 @@ function Rotulo({ id, rotulo }: { id: string; rotulo: string }) {
 function Erro({ id, erro }: { id: string; erro?: string | null }) {
   if (!erro) return null
   return (
-    <p id={id} className="flex items-center gap-1.5 text-status-coral texto-detalhe-medio">
+    <p id={id} className="flex items-center gap-1.5 text-texto-coral texto-detalhe-medio">
       <span aria-hidden className="font-semibold">
         !
       </span>

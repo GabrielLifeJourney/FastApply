@@ -17,10 +17,10 @@ type Visao = (typeof VISOES)[number]['valor']
 const porcento = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
 
 const TOM = {
-  ciano: 'bg-marca-ciano-chip text-marca-ciano-claro',
-  violeta: 'bg-marca-violeta-fundo text-marca-violeta',
-  rosa: 'bg-marca-rosa-fundo text-marca-rosa',
-  lima: 'bg-marca-lima-fundo text-marca-lima',
+  ciano: 'bg-marca-ciano-chip text-texto-ciano',
+  violeta: 'bg-marca-violeta-fundo text-texto-violeta',
+  rosa: 'bg-marca-rosa-fundo text-texto-rosa',
+  lima: 'bg-marca-lima-fundo text-texto-lima',
 } as const
 
 function Numero({ icone, tom, nome, valor }: { icone: NomeIcone; tom: keyof typeof TOM; nome: string; valor: string | number }) {

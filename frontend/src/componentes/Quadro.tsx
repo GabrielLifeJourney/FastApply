@@ -28,7 +28,7 @@ import { useTela } from '@/estado/tela'
 import { cn } from '@/lib/cn'
 import { haQuanto } from '@/lib/datas'
 import { Chip } from './ui/Chip'
-import { COR_DA_ETAPA, FUNDO_DA_ETAPA } from './ui/Etapa'
+import { FUNDO_DA_ETAPA, PONTO_DA_ETAPA } from './ui/Etapa'
 
 const ALTURA_CARTAO = 206
 const PASSOS = ETAPAS_FUNIL.length
@@ -94,9 +94,6 @@ function SetaPequena() {
   )
 }
 
-/** Recusada usa o cinza claro nos dois temas, para o texto escuro do cartão manter o contraste. */
-const FUNDO_CARTAO: Record<Etapa, string> = { ...FUNDO_DA_ETAPA, recusada: '#bdbdbd' }
-
 const CLASSE_CARTAO = 'flex h-[196px] w-full flex-col rounded-[20px] p-4 text-left text-texto-sobre-cor'
 
 const Cartao = memo(function Cartao({ candidatura }: { candidatura: Candidatura }) {
@@ -112,7 +109,7 @@ const Cartao = memo(function Cartao({ candidatura }: { candidatura: Candidatura 
       aria-label={`${candidatura.empresa}, ${candidatura.cargo}, nota ${candidatura.aderencia} de 10`}
       onClick={(e) => abrir({ tipo: 'candidatura', id: candidatura.id }, e.currentTarget)}
       className={cn(CLASSE_CARTAO, 'transition-[filter] hover:brightness-[1.04]', isDragging && 'opacity-30')}
-      style={{ background: FUNDO_CARTAO[candidatura.etapa] }}
+      style={{ background: FUNDO_DA_ETAPA[candidatura.etapa] }}
     >
       <Miolo candidatura={candidatura} />
     </button>
@@ -157,14 +154,14 @@ function Coluna({ etapa, candidaturas }: { etapa: Etapa; candidaturas: Candidatu
       )}
     >
       <h2 className="flex items-center gap-2 px-[18px] pt-4 pb-3 text-texto-principal texto-rotulo">
-        <span className="size-2 rounded-full" style={{ background: COR_DA_ETAPA[etapa] }} aria-hidden />
+        <span className="size-2 rounded-full" style={{ background: PONTO_DA_ETAPA[etapa] }} aria-hidden />
         {NOME_ETAPA[etapa]}
         <m.span key={candidaturas.length} initial={{ scale: 1.3 }} animate={{ scale: 1 }}>
           <Chip tipo="contador">{candidaturas.length}</Chip>
         </m.span>
       </h2>
       <div ref={rolagem} className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-        {chegando && <div aria-hidden className="mb-2.5 h-[196px] rounded-[20px] opacity-40" style={{ background: FUNDO_CARTAO[etapa] }} />}
+        {chegando && <div aria-hidden className="mb-2.5 h-[196px] rounded-[20px] opacity-40" style={{ background: FUNDO_DA_ETAPA[etapa] }} />}
         {candidaturas.length === 0 && !chegando && <p className="px-4 py-8 text-center text-texto-apagado texto-legenda">Arraste um cartão para cá</p>}
         <ul className="relative" style={{ height: virtual.getTotalSize() }}>
           {virtual.getVirtualItems().map((item) => (
@@ -227,7 +224,7 @@ export default function Quadro({ candidaturas }: { candidaturas: Candidatura[] }
               initial={{ rotate: 0, scale: 1 }}
               animate={{ rotate: 3, scale: 1.04 }}
               className={cn(CLASSE_CARTAO, 'cursor-grabbing sombra-flutuante')}
-              style={{ background: FUNDO_CARTAO[arrastada.etapa] }}
+              style={{ background: FUNDO_DA_ETAPA[arrastada.etapa] }}
             >
               <Miolo candidatura={arrastada} />
             </m.div>

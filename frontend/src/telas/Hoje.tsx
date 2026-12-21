@@ -149,7 +149,7 @@ function Conversas({ entrevistas, porId }: { entrevistas: Entrevista[]; porId: M
                   <span className="block truncate text-texto-apagado texto-detalhe">
                     {e.titulo} · {duracao(e.minutos)}
                   </span>
-                  <span className={primeira ? 'text-marca-rosa texto-rotulo' : 'text-texto-principal texto-rotulo'}>{quando(e.inicio)}</span>
+                  <span className={primeira ? 'text-texto-rosa texto-rotulo' : 'text-texto-principal texto-rotulo'}>{quando(e.inicio)}</span>
                 </span>
                 <Botao tipo={primeira ? 'primario' : 'claro'} tamanho="p" onClick={(ev) => abrir({ tipo: 'candidatura', id: c.id }, ev.currentTarget)}>
                   {primeira ? 'Preparar' : 'Ver'}
