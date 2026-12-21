@@ -12,7 +12,7 @@ import { Botao } from './ui/Botao'
 import { BotaoRedondo } from './ui/BotaoRedondo'
 import { AreaTexto } from './ui/Campo'
 import { Chip } from './ui/Chip'
-import { COR_DA_ETAPA } from './ui/Etapa'
+import { COR_DA_ETAPA, PONTO_DA_ETAPA } from './ui/Etapa'
 
 export function DetalheCandidatura({ id }: { id: string }) {
   const candidatura = useLoja((s) => s.candidaturas.find((c) => c.id === id))
@@ -59,13 +59,7 @@ export function DetalheCandidatura({ id }: { id: string }) {
                 ativa ? 'text-texto-sobre-cor' : 'text-texto-apagado hover:text-texto-principal',
               )}
             >
-              {ativa && (
-                <m.span
-                  layoutId="etapa-ativa"
-                  className="absolute inset-0 rounded-full"
-                  style={{ background: etapa === 'recusada' ? '#bdbdbd' : COR_DA_ETAPA[etapa] }}
-                />
-              )}
+              {ativa && <m.span layoutId="etapa-ativa" className="absolute inset-0 rounded-full" style={{ background: COR_DA_ETAPA[etapa] }} />}
               <span className="relative">{NOME_ETAPA[opcao]}</span>
             </button>
           )
@@ -114,7 +108,7 @@ export function DetalheCandidatura({ id }: { id: string }) {
           <ol>
             {entrevista && (
               <li className="relative pb-5 pl-7">
-                <span aria-hidden className="absolute top-1.5 left-0 size-2.5 rounded-full" style={{ background: COR_DA_ETAPA[etapa] }} />
+                <span aria-hidden className="absolute top-1.5 left-0 size-2.5 rounded-full" style={{ background: PONTO_DA_ETAPA[etapa] }} />
                 <span aria-hidden className="absolute top-5 bottom-0 left-[4px] w-0.5 bg-superficie-divisor" />
                 <p className="text-texto-principal texto-rotulo">{entrevista.titulo}</p>
                 <p className="text-texto-apagado texto-detalhe">
@@ -131,7 +125,7 @@ export function DetalheCandidatura({ id }: { id: string }) {
                 transition={{ delay: i * 0.05 }}
                 className="relative pb-5 pl-7 last:pb-0"
               >
-                <span aria-hidden className="absolute top-1.5 left-0 size-2.5 rounded-full" style={{ background: COR_DA_ETAPA[passo.etapa] }} />
+                <span aria-hidden className="absolute top-1.5 left-0 size-2.5 rounded-full" style={{ background: PONTO_DA_ETAPA[passo.etapa] }} />
                 {i < historico.length - 1 && <span aria-hidden className="absolute top-5 bottom-0 left-[4px] w-0.5 bg-superficie-divisor" />}
                 <p className="text-texto-principal texto-rotulo">
                   {i === historico.length - 1 ? `Enviada ${peloRobo ? 'pelo robô' : 'por você'}` : `Passou para ${NOME_ETAPA[passo.etapa]}`}
