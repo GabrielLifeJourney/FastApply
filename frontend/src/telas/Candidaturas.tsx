@@ -25,12 +25,12 @@ const TOM = {
 
 function Numero({ icone, tom, nome, valor }: { icone: NomeIcone; tom: keyof typeof TOM; nome: string; valor: string | number }) {
   return (
-    <div className="flex flex-col rounded-cartao bg-superficie-cartao p-[18px]">
-      <span aria-hidden className={`grid size-10 place-items-center rounded-full ${TOM[tom]}`}>
+    <div className="flex h-11 items-center gap-2 rounded-cartao bg-superficie-cartao px-3">
+      <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-full max-sm:hidden ${TOM[tom]}`}>
         <Icone nome={icone} />
       </span>
-      <span className="mt-4 text-texto-apagado texto-detalhe">{nome}</span>
-      <span className="text-texto-principal tabular-nums titulo-numero-medio">{valor}</span>
+      <span className="min-w-0 truncate text-texto-apagado texto-detalhe">{nome}</span>
+      <span className="ml-auto text-texto-principal tabular-nums texto-corpo-forte">{valor}</span>
     </div>
   )
 }
@@ -59,7 +59,7 @@ export default function Candidaturas() {
   }, [candidaturas, entrevistas])
 
   return (
-    <div className="flex h-full min-h-[560px] flex-col px-4 lg:px-8">
+    <div className="flex h-full min-h-[420px] flex-col px-4 lg:px-8">
       <div className="mb-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Numero icone="candidaturas" tom="ciano" nome="Candidaturas" valor={numeros.total} />
         <Numero icone="fila" tom="violeta" nome="Ativas" valor={numeros.ativas} />
@@ -108,7 +108,10 @@ export default function Candidaturas() {
           <p className="text-texto-apagado texto-corpo">Tente outra palavra ou tire um filtro.</p>
         </div>
       ) : (
-        <Suspense fallback={null}>{visao === 'quadro' ? <Quadro candidaturas={filtradas} /> : <Lista candidaturas={filtradas} />}</Suspense>
+        <Suspense fallback={null}>
+          {/* O filtro recomeça cada coluna no primeiro lote, sem mexer na rolagem lateral. */}
+          {visao === 'quadro' ? <Quadro filtro={`${termo}|${plataforma}`} candidaturas={filtradas} /> : <Lista candidaturas={filtradas} />}
+        </Suspense>
       )}
     </div>
   )

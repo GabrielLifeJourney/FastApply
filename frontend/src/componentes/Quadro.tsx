@@ -17,10 +17,10 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core'
-import { useVirtualizer } from '@tanstack/react-virtual'
 import { useReducedMotion } from 'motion/react'
 import * as m from 'motion/react-m'
 import { memo, type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { agruparPorEtapa } from '@/dominio/funil'
 import { type Candidatura, ETAPAS, ETAPAS_FUNIL, type Etapa, NOME_ETAPA } from '@/dominio/tipos'
 import { useLoja } from '@/estado/loja'
@@ -30,7 +30,9 @@ import { haQuanto } from '@/lib/datas'
 import { Chip } from './ui/Chip'
 import { FUNDO_DA_ETAPA, PONTO_DA_ETAPA } from './ui/Etapa'
 
-const ALTURA_CARTAO = 206
+/** Altura do cartão (128) mais o vão até o próximo (8). */
+const ALTURA_CARTAO = 136
+const LOTE = 20
 const PASSOS = ETAPAS_FUNIL.length
 
 /** Com ponteiro, só vale a coluna embaixo dele: soltar no vão cancela. O teclado não tem ponteiro e usa a área do cartão. */
@@ -61,40 +63,21 @@ function Miolo({ candidatura: c }: { candidatura: Candidatura }) {
   const passo = (ETAPAS_FUNIL as readonly Etapa[]).indexOf(c.etapa) + 1
   return (
     <>
-      <span className="flex items-center justify-between texto-detalhe">
-        <span className="truncate">{c.empresa}</span>
-        <SetaPequena />
-      </span>
-      <b className="mt-2.5 block truncate texto-corpo-forte">{c.cargo}</b>
+      <span className="block truncate texto-detalhe">{c.empresa}</span>
+      <b className="mt-0.5 block truncate texto-corpo-forte">{c.cargo}</b>
       <span className="block truncate text-texto-sobre-cor-suave texto-legenda">{c.salario ?? 'Salário não informado'}</span>
-      <span className="mt-3 flex items-center justify-between">
-        <span className="rounded-full bg-texto-sobre-cor px-2.5 py-1 text-neutro-branco tabular-nums texto-detalhe-forte">Nota {c.aderencia}/10</span>
-        <span className="tabular-nums texto-detalhe">{passo > 0 ? `${passo} de ${PASSOS}` : 'Encerrada'}</span>
+      <span className="mt-auto flex items-center justify-between gap-1 whitespace-nowrap">
+        <span className="rounded-full bg-texto-sobre-cor px-1.5 py-0.5 text-neutro-branco tabular-nums texto-micro-forte">Nota {c.aderencia}/10</span>
+        <span className="truncate tabular-nums texto-micro">{passo > 0 ? `${passo} de ${PASSOS}` : 'Fim'}</span>
       </span>
-      <span aria-hidden className="mt-3 block h-1 overflow-hidden rounded-full bg-neutro-branco/70">
-        <span className="block h-full rounded-full bg-texto-sobre-cor" style={{ width: `${(Math.max(passo, 1) / PASSOS) * 100}%` }} />
-      </span>
-      <span className="mt-auto flex items-center justify-between gap-2 pt-3 texto-detalhe">
-        <span className="truncate">
-          {c.plataforma} · {haQuanto(c.atualizadaEm)}
-        </span>
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-texto-sobre-cor text-neutro-branco texto-micro-forte">
-          {c.empresa.charAt(0).toUpperCase()}
-        </span>
+      <span className="mt-1.5 block truncate texto-detalhe">
+        {c.plataforma} · {haQuanto(c.atualizadaEm)}
       </span>
     </>
   )
 }
 
-function SetaPequena() {
-  return (
-    <svg aria-hidden viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <path d="M5 11 11 5M6 5h5v5" />
-    </svg>
-  )
-}
-
-const CLASSE_CARTAO = 'flex h-[196px] w-full flex-col rounded-[20px] p-4 text-left text-texto-sobre-cor'
+const CLASSE_CARTAO = 'flex h-32 w-full flex-col rounded-[18px] px-2.5 py-3 text-left text-texto-sobre-cor'
 
 const Cartao = memo(function Cartao({ candidatura }: { candidatura: Candidatura }) {
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id: candidatura.id, data: candidatura })
@@ -118,6 +101,9 @@ const Cartao = memo(function Cartao({ candidatura }: { candidatura: Candidatura 
 
 function Coluna({ etapa, candidaturas }: { etapa: Etapa; candidaturas: Candidatura[] }) {
   const rolagem = useRef<HTMLDivElement>(null)
+  const lista = useRef<HTMLUListElement>(null)
+  const [limite, setLimite] = useState(LOTE)
+  const restantes = candidaturas.length - limite
   const { setNodeRef, isOver, active } = useDroppable({ id: etapa, data: { rolagem } })
   const chegando = isOver && (active?.data.current as Candidatura | undefined)?.etapa !== etapa
   const compensada = useRef<string | null>(null)
@@ -137,45 +123,54 @@ function Coluna({ etapa, candidaturas }: { etapa: Etapa; candidaturas: Candidatu
     }
   }, [chegando, active, candidaturas])
 
-  const virtual = useVirtualizer({
-    count: candidaturas.length,
-    getScrollElement: () => rolagem.current,
-    estimateSize: () => ALTURA_CARTAO,
-    overscan: 3,
-    getItemKey: (i) => candidaturas[i].id,
-  })
+  const verMais = () => {
+    flushSync(() => setLimite(limite + LOTE))
+    // O botão desce ou some: o foco segue para o primeiro cartão novo, para o teclado não perder o lugar.
+    lista.current?.children[limite]?.querySelector('button')?.focus()
+  }
+
   return (
     <section
       ref={setNodeRef}
       aria-label={NOME_ETAPA[etapa]}
       className={cn(
-        'flex w-[268px] shrink-0 flex-col rounded-cartao bg-superficie-cartao transition-shadow',
+        'flex w-full shrink-0 snap-start snap-always flex-col overflow-hidden rounded-cartao bg-superficie-cartao transition-shadow sm:w-auto sm:min-w-[150px] sm:flex-1',
         isOver && 'shadow-[inset_0_0_0_3px_var(--marca-amarelo)]',
       )}
     >
-      <h2 className="flex items-center gap-2 px-[18px] pt-4 pb-3 text-texto-principal texto-rotulo">
-        <span className="size-2 rounded-full" style={{ background: PONTO_DA_ETAPA[etapa] }} aria-hidden />
-        {NOME_ETAPA[etapa]}
+      <h2 className="flex items-center gap-1.5 px-3 pt-3.5 pb-2.5 text-texto-principal texto-rotulo">
+        <span className="size-2 shrink-0 rounded-full" style={{ background: PONTO_DA_ETAPA[etapa] }} aria-hidden />
+        <span className="truncate">{NOME_ETAPA[etapa]}</span>
         <m.span key={candidaturas.length} initial={{ scale: 1.3 }} animate={{ scale: 1 }}>
           <Chip tipo="contador">{candidaturas.length}</Chip>
         </m.span>
       </h2>
-      <div ref={rolagem} className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-        {chegando && <div aria-hidden className="mb-2.5 h-[196px] rounded-[20px] opacity-40" style={{ background: FUNDO_DA_ETAPA[etapa] }} />}
+      {/* Sem a âncora de rolagem do navegador: ela somaria com a compensação feita acima. */}
+      <div ref={rolagem} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-1.5 pb-1.5 [overflow-anchor:none]">
+        {chegando && <div aria-hidden className="mb-2 h-32 rounded-[18px] opacity-40" style={{ background: FUNDO_DA_ETAPA[etapa] }} />}
         {candidaturas.length === 0 && !chegando && <p className="px-4 py-8 text-center text-texto-apagado texto-legenda">Arraste um cartão para cá</p>}
-        <ul className="relative" style={{ height: virtual.getTotalSize() }}>
-          {virtual.getVirtualItems().map((item) => (
-            <li key={item.key} className="absolute inset-x-0 top-0" style={{ transform: `translateY(${item.start}px)` }}>
-              <Cartao candidatura={candidaturas[item.index]} />
+        <ul ref={lista} className="flex flex-col gap-2">
+          {candidaturas.slice(0, limite).map((c) => (
+            <li key={c.id}>
+              <Cartao candidatura={c} />
             </li>
           ))}
         </ul>
+        {restantes > 0 && (
+          <button
+            type="button"
+            onClick={verMais}
+            className="mt-2 min-h-11 w-full rounded-[18px] bg-superficie-elevada px-2 py-2 text-texto-principal tabular-nums transition-[filter] texto-detalhe-forte hover:brightness-95"
+          >
+            Ver mais ({restantes} restantes)
+          </button>
+        )}
       </div>
     </section>
   )
 }
 
-export default function Quadro({ candidaturas }: { candidaturas: Candidatura[] }) {
+export default function Quadro({ candidaturas, filtro = '' }: { candidaturas: Candidatura[]; filtro?: string }) {
   const mover = useLoja((s) => s.mover)
   const [arrastada, setArrastada] = useState<Candidatura | null>(null)
   const [quedaAnimada, setQuedaAnimada] = useState(true)
@@ -209,9 +204,16 @@ export default function Quadro({ candidaturas }: { candidaturas: Candidatura[] }
       onDragCancel={() => setArrastada(null)}
       onDragEnd={soltar}
     >
-      <div ref={quadro} className="-mx-4 flex min-h-0 flex-1 gap-3 overflow-x-auto px-4 pb-6 lg:-mx-8 lg:px-8">
+      <div
+        ref={quadro}
+        className={cn(
+          '-mx-4 flex min-h-0 flex-1 scroll-px-4 gap-2 overflow-x-auto px-4 pb-4 lg:-mx-8 lg:px-8',
+          // No celular, uma coluna por vez. Durante o arraste o encaixe sai, senão ele briga com a rolagem automática.
+          !arrastada && 'max-sm:snap-x max-sm:snap-mandatory',
+        )}
+      >
         {ETAPAS.map((etapa) => (
-          <Coluna key={etapa} etapa={etapa} candidaturas={grupos[etapa]} />
+          <Coluna key={`${etapa}|${filtro}`} etapa={etapa} candidaturas={grupos[etapa]} />
         ))}
       </div>
       {/* Ao soltar, o cartão anima até a posição nova; ao cancelar, volta para a origem. */}
