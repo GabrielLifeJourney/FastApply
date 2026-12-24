@@ -1,18 +1,17 @@
-import { useMotionValue, useReducedMotion } from 'motion/react'
+import { useMotionValue } from 'motion/react'
 import * as m from 'motion/react-m'
 import { useEffect, useRef } from 'react'
 
 /** Silhueta e olhos do arquivo design/marca/ia.svg. */
 export function PersonagemMentor() {
   const rosto = useRef<SVGSVGElement>(null)
-  const reduzido = useReducedMotion()
   const x = useMotionValue(0)
   const y = useMotionValue(0)
 
   useEffect(() => {
-    if (reduzido) return
+    const movimentoReduzido = window.matchMedia('(prefers-reduced-motion: reduce)')
     const acompanhar = (evento: PointerEvent) => {
-      if (evento.pointerType !== 'mouse' || !rosto.current) return
+      if (movimentoReduzido.matches || evento.pointerType !== 'mouse' || !rosto.current) return
       const { left, top, width, height } = rosto.current.getBoundingClientRect()
       if (!width || !height) return
       const dx = evento.clientX - (left + width * 0.6)
@@ -27,12 +26,14 @@ export function PersonagemMentor() {
     }
     window.addEventListener('pointermove', acompanhar, { passive: true })
     window.addEventListener('blur', centralizar)
+    movimentoReduzido.addEventListener('change', centralizar)
     return () => {
       window.removeEventListener('pointermove', acompanhar)
       window.removeEventListener('blur', centralizar)
+      movimentoReduzido.removeEventListener('change', centralizar)
       centralizar()
     }
-  }, [reduzido, x, y])
+  }, [x, y])
 
   return (
     <svg ref={rosto} aria-hidden viewBox="0 0 70 66" className="mb-4 w-12 shrink-0">
