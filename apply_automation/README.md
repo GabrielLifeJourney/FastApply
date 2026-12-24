@@ -19,12 +19,12 @@ Núcleo da candidatura automática do FastApply. Só o motor: sem LP, sem plataf
 
 ## Rodar
 
-Requisitos: Node 22+, [agent-browser](https://github.com/vercel-labs/agent-browser) + Chromium, [Tectonic](https://tectonic-typesetting.github.io/) e um agente de código no PATH (`claude` por padrão).
+Requisitos: Node 22.9+, [agent-browser](https://github.com/vercel-labs/agent-browser) + Chromium, [Tectonic](https://tectonic-typesetting.github.io/) e um agente de código no PATH (`claude` por padrão).
 
 ```sh
 npm install             # ferramentas de desenvolvimento
 cp .env.example .env    # ajuste os caminhos
-npm test                # 121 testes; os 14 do camaleão só rodam quando houver dados/curriculos
+npm test                # roda os testes; os do camaleão só rodam com dados/curriculos
 node vagas/vagas.mjs buscar --dias 3 --limite 20
 node vagas/candidatar.mjs envios
 ```
