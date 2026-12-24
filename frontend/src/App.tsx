@@ -1,24 +1,25 @@
 import { AnimatePresence, domMax, LazyMotion, MotionConfig } from 'motion/react'
 import * as m from 'motion/react-m'
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { type ComponentType, useEffect, useRef } from 'react'
 import { Avisos } from './componentes/Avisos'
 import { Barra } from './componentes/Barra'
 import { Modais } from './componentes/Modais'
+import { TelaSobDemanda } from './componentes/TelaSobDemanda'
 import { Topo } from './componentes/Topo'
 import { useRobo } from './estado/robo'
 import { type Rota, useRota } from './estado/rota'
 import { useSessao } from './estado/sessao'
 import Entrar from './telas/Entrar'
 
-const TELAS: Record<Rota, ReturnType<typeof lazy>> = {
-  hoje: lazy(() => import('./telas/Hoje')),
-  candidaturas: lazy(() => import('./telas/Candidaturas')),
-  fila: lazy(() => import('./telas/Fila')),
-  agenda: lazy(() => import('./telas/Agenda')),
-  analises: lazy(() => import('./telas/Analises')),
-  mentor: lazy(() => import('./telas/Mentor')),
-  integracoes: lazy(() => import('./telas/Integracoes')),
-  perfil: lazy(() => import('./telas/Perfil')),
+const TELAS: Record<Rota, () => Promise<{ default: ComponentType }>> = {
+  hoje: () => import('./telas/Hoje'),
+  candidaturas: () => import('./telas/Candidaturas'),
+  fila: () => import('./telas/Fila'),
+  agenda: () => import('./telas/Agenda'),
+  analises: () => import('./telas/Analises'),
+  mentor: () => import('./telas/Mentor'),
+  integracoes: () => import('./telas/Integracoes'),
+  perfil: () => import('./telas/Perfil'),
 }
 
 export function App() {
@@ -32,7 +33,6 @@ export function App() {
 function Portal() {
   const rota = useRota()
   const rolagem = useRef<HTMLElement>(null)
-  const Tela = TELAS[rota]
   useRobo()
   useEffect(() => {
     rolagem.current?.scrollTo(0, 0)
@@ -54,9 +54,7 @@ function Portal() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8, transition: { duration: 0.12 } }}
                 >
-                  <Suspense fallback={null}>
-                    <Tela />
-                  </Suspense>
+                  <TelaSobDemanda carregar={TELAS[rota]} />
                 </m.div>
               </AnimatePresence>
             </main>
