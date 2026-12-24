@@ -29,29 +29,12 @@ async function versaoMudou() {
   }
 }
 
-let tentativa = 0
-
-async function importar(carregar: Carregar, erroAnterior?: FalhaImportacao): Promise<Modulo> {
+async function importar(carregar: Carregar, repetida = false): Promise<Modulo> {
+  if (repetida && (await versaoMudou())) throw new FalhaImportacao(true)
   try {
     return await carregar()
-  } catch (erro) {
-    if (erroAnterior) {
-      if (await versaoMudou()) throw new FalhaImportacao(true)
-
-      // Uma nova instância de lazy não invalida o cache de módulos do navegador.
-      const mensagem = erro instanceof TypeError ? erro.message : ''
-      const endereco = mensagem.match(/(?:dynamically imported module|imported module)[: ]+(https?:\/\/\S+)/i)?.[1]
-      try {
-        const url = endereco ? new URL(endereco) : null
-        if (url?.origin === location.origin) {
-          url.searchParams.set('tentativa-tela', String(++tentativa))
-          return await import(/* @vite-ignore */ url.href)
-        }
-      } catch {
-        // A fronteira mantém o portal disponível se o chunk ainda não abrir.
-      }
-    }
-    throw new FalhaImportacao(false, Boolean(erroAnterior))
+  } catch {
+    throw new FalhaImportacao(false, repetida)
   }
 }
 
@@ -85,11 +68,14 @@ class LimiteTela extends Component<PropsLimite, { falhou: boolean; importacao?: 
   }
 }
 
-export function TelaSobDemanda({ carregar }: { carregar: Carregar }) {
+export function TelaSobDemanda({ carregar, repetir }: { carregar: Carregar; repetir: Carregar }) {
   const [{ Tela, chave }, definirTela] = useState(() => ({ Tela: lazy(() => importar(carregar)), chave: 0 }))
 
   return (
-    <LimiteTela key={chave} tentar={(erro) => definirTela(({ chave }) => ({ Tela: lazy(() => importar(carregar, erro)), chave: chave + 1 }))}>
+    <LimiteTela
+      key={chave}
+      tentar={(erro) => definirTela(({ chave }) => ({ Tela: lazy(() => (erro ? importar(repetir, true) : importar(carregar))), chave: chave + 1 }))}
+    >
       <Suspense
         fallback={
           <div role="status" className="space-y-4 p-4 lg:p-6">

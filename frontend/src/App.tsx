@@ -11,16 +11,23 @@ import { type Rota, useRota } from './estado/rota'
 import { useSessao } from './estado/sessao'
 import Entrar from './telas/Entrar'
 
-const TELAS: Record<Rota, () => Promise<{ default: ComponentType }>> = {
-  hoje: () => import('./telas/Hoje'),
-  candidaturas: () => import('./telas/Candidaturas'),
-  fila: () => import('./telas/Fila'),
-  agenda: () => import('./telas/Agenda'),
-  analises: () => import('./telas/Analises'),
-  mentor: () => import('./telas/Mentor'),
-  integracoes: () => import('./telas/Integracoes'),
-  perfil: () => import('./telas/Perfil'),
-}
+const TELAS = {
+  hoje: './telas/Hoje.tsx',
+  candidaturas: './telas/Candidaturas.tsx',
+  fila: './telas/Fila.tsx',
+  agenda: './telas/Agenda.tsx',
+  analises: './telas/Analises.tsx',
+  mentor: './telas/Mentor.tsx',
+  integracoes: './telas/Integracoes.tsx',
+  perfil: './telas/Perfil.tsx',
+} as const satisfies Record<Rota, string>
+
+type ModuloTela = { default: ComponentType }
+const carregarTelas = import.meta.glob<ModuloTela>('./telas/{Hoje,Candidaturas,Fila,Agenda,Analises,Mentor,Integracoes,Perfil}.tsx')
+// O Vite emite uma entrada distinta para a retentativa, sem depender da mensagem do navegador.
+const repetirTelas = import.meta.glob<ModuloTela>('./telas/{Hoje,Candidaturas,Fila,Agenda,Analises,Mentor,Integracoes,Perfil}.tsx', {
+  query: '?retentativa',
+})
 
 export function App() {
   const dentro = useSessao((s) => s.situacao === 'dentro')
@@ -54,7 +61,7 @@ function Portal() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8, transition: { duration: 0.12 } }}
                 >
-                  <TelaSobDemanda carregar={TELAS[rota]} />
+                  <TelaSobDemanda carregar={carregarTelas[TELAS[rota]]} repetir={repetirTelas[TELAS[rota]]} />
                 </m.div>
               </AnimatePresence>
             </main>

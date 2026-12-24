@@ -30,23 +30,31 @@ it('mostra o skeleton enquanto a tela baixa e o remove quando abre', async () =>
   const modulo = new Promise<{ default: () => React.ReactNode }>((resolve) => {
     concluir = resolve
   })
-  render(<TelaSobDemanda carregar={() => modulo} />)
+  render(<TelaSobDemanda carregar={() => modulo} repetir={vi.fn()} />)
   expect(screen.getByRole('status')).toHaveTextContent('Carregando tela')
   await act(async () => concluir({ default: () => <h1>Minha tela</h1> }))
   expect(screen.getByRole('heading', { name: 'Minha tela' })).toBeVisible()
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
 })
 
-it('tenta o import novamente após rejeição e abre a tela', async () => {
-  const carregar = vi
-    .fn()
-    .mockRejectedValueOnce(new TypeError('Sem rede'))
-    .mockResolvedValueOnce({ default: () => <h1>Tela recuperada</h1> })
-  render(<TelaSobDemanda carregar={carregar} />)
+it('usa a entrada alternativa mesmo quando o import original continua rejeitado', async () => {
+  const carregar = vi.fn().mockRejectedValue(new TypeError('Importing a module script failed.'))
+  const repetir = vi.fn().mockResolvedValue({ default: () => <h1>Tela recuperada</h1> })
+  render(<TelaSobDemanda carregar={carregar} repetir={repetir} />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível abrir esta tela')
   await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
   expect(await screen.findByRole('heading', { name: 'Tela recuperada' })).toBeVisible()
-  expect(carregar).toHaveBeenCalledTimes(2)
+  expect(carregar).toHaveBeenCalledTimes(1)
+  expect(repetir).toHaveBeenCalledTimes(1)
+})
+
+it('mantém a opção de recarga se a entrada alternativa também falhar', async () => {
+  const carregar = vi.fn().mockRejectedValue(new TypeError('Sem rede'))
+  const repetir = vi.fn().mockRejectedValue(new TypeError('Dependência indisponível'))
+  render(<TelaSobDemanda carregar={carregar} repetir={repetir} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
+  expect(await screen.findByRole('button', { name: 'Recarregar página' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeVisible()
 })
 
 it('oferece recarregar a página quando o deploy mudou', async () => {
@@ -56,9 +64,13 @@ it('oferece recarregar a página quando o deploy mudou', async () => {
   document.head.append(entrada)
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<script type="module" src="/assets/index-novo.js"></script>')))
   try {
-    render(<TelaSobDemanda carregar={vi.fn().mockRejectedValue(new TypeError('Chunk indisponível'))} />)
+    const repetir = vi.fn()
+    render(<TelaSobDemanda carregar={vi.fn().mockRejectedValue(new TypeError('Chunk indisponível'))} repetir={repetir} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
     expect(await screen.findByRole('button', { name: 'Recarregar página' })).toBeVisible()
+    expect(screen.getByRole('alert')).toHaveTextContent('Uma nova versão do portal está disponível')
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument()
+    expect(repetir).not.toHaveBeenCalled()
   } finally {
     entrada.remove()
   }
