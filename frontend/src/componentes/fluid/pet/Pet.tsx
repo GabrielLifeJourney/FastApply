@@ -223,6 +223,7 @@ export function Pet({ mood = "idle", shape, eyes, drop = !shape, still = false, 
       aria-hidden={label ? undefined : true}
     >
       <defs>
+        {/* Branco e preto aqui são a máscara (mostra e recorta), não cor de tela. */}
         <mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
           <rect width="120" height="120" fill="#fff" />
           <ellipse ref={ref("lOval")} fill="#000" {...first.current.l.oval} />

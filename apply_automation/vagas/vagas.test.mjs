@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { empresaBloqueada, normalizarEmpresa } from './fontes/comum.mjs'
+import { empresaBloqueada, lerCidades, naCidade, normalizarEmpresa } from './fontes/comum.mjs'
 import {
   carregarFontes,
   buscarNasFontes,
@@ -590,4 +590,41 @@ test('fontes plugáveis: carrega fontes/*.mjs, ignora comum, testes e arquivo qu
   assert.match(relatorio.falha.erro, /bloqueado/)
   assert.match(relatorio.lenta.erro, /passou de/)
   assert.deepEqual(await carregarFontes(join(pasta, 'nao-existe')), [])
+})
+
+test('cidades.json: filtrar sem cidades descarta presencial; com "Joinville" aceita a de Joinville e descarta a de Curitiba', () => {
+  const agora = Date.UTC(2026, 9, 20, 12)
+  const base = { remoto: false, publicada: '2026-10-19T10:00:00Z', titulo: 'Backend Engineer' }
+  const vagas = [
+    { ...base, ats: 'ashby', slug: 'a', empresa: 'A', id: 'ashby:a:1', url: 'u/1', local: 'Joinville, SC, Brazil' },
+    { ...base, ats: 'ashby', slug: 'b', empresa: 'B', id: 'ashby:b:1', url: 'u/2', local: 'Curitiba, PR, Brazil' },
+    { ...base, ats: 'ashby', slug: 'c', empresa: 'C', id: 'ashby:c:1', url: 'u/3', local: 'Remote', remoto: true },
+  ]
+  const ids = (cidades) =>
+    filtrar(vagas, { agora, dias: 3, cidades })
+      .map((v) => v.id)
+      .sort()
+  assert.deepEqual(ids(undefined), ['ashby:c:1'])
+  assert.deepEqual(ids(['joinville']), ['ashby:a:1', 'ashby:c:1'])
+  assert.equal(naCidade('Joinville, SC', ['Joinville']), true)
+  assert.equal(naCidade('JOINVILLE', ['joinville']), true)
+  assert.equal(naCidade('Curitiba', ['Joinville']), false)
+  assert.equal(naCidade('Remote', []), false)
+  assert.equal(naCidade('São José dos Pinhais, PR', ['São José']), false)
+  assert.equal(naCidade('Sao Jose, SC, Brazil', ['São José']), true)
+  assert.equal(naCidade('São José, PR', ['São José, SC']), false)
+  assert.equal(naCidade('Hybrid - Joinville/SC', ['Joinville']), true)
+  assert.equal(naCidade('Curitiba, PR | Joinville, SC', ['Joinville']), true)
+  assert.equal(naCidade('Embu-Guaçu, SP', ['Embu-Guaçu']), true)
+})
+
+test('cidades.json: lerCidades sem arquivo devolve null; arquivo quebrado ou lista vazia para dizendo o que corrigir', () => {
+  const pasta = mkdtempSync(join(tmpdir(), 'cidades-'))
+  assert.equal(lerCidades(pasta), null)
+  writeFileSync(join(pasta, 'cidades.json'), '[ quebrado')
+  assert.throws(() => lerCidades(pasta), /cidades\.json não é um JSON válido/)
+  writeFileSync(join(pasta, 'cidades.json'), '[]')
+  assert.throws(() => lerCidades(pasta), /pelo menos uma cidade/)
+  writeFileSync(join(pasta, 'cidades.json'), '["Joinville", "Blumenau"]')
+  assert.deepEqual(lerCidades(pasta), ['Joinville', 'Blumenau'])
 })

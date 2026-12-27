@@ -20,7 +20,7 @@ Procurar emprego virou trabalho repetitivo: achar a vaga, ajustar o currículo, 
 
 O FastApply faz essa parte. Ele **acha vagas, adapta o currículo para cada uma, envia a candidatura, fala com o recrutador e mostra o andamento num portal**. A pessoa fica com o que só ela pode fazer: conversar, se preparar e escolher.
 
-**Para quem é:** 🟡 pessoas de tecnologia no Brasil que procuram vaga remota, aqui ou fora.
+**Para quem é:** 🟡 pessoas de tecnologia no Brasil que procuram vaga remota, aqui ou fora (e, se listarem cidades em `cidades.json`, presencial ou híbrida nelas).
 
 **Modelo:** o FastApply é **open source**, com [licença MIT](LICENSE), e não tem fins lucrativos. Qualquer pessoa pode usar, estudar e contribuir.
 
@@ -54,7 +54,7 @@ flowchart LR
 | **Contato com o recrutador** | E-mail sobre a vaga, com o currículo camaleão em PDF | Não começou |
 | **Portal** | Candidaturas, fila do robô, agenda, análises e nota de ATS | Protótipo com dados de exemplo |
 | **Mentor** | Gaps do currículo e o que estudar primeiro | Simulado, com respostas prontas |
-| **API** | Contas, dados e a ligação entre portal e robô | Login pelo Discord, candidaturas e entrevistas prontos. O portal ainda mostra dados de exemplo |
+| **API** | Contas, dados e a ligação entre portal e robô | Login pelo Discord, candidaturas, entrevistas e a agenda do FastApply no Google prontos. O portal ainda mostra dados de exemplo |
 | **MCP** | FastApply dentro de assistentes de IA | Não começou |
 
 > **ATS** é o sistema que as empresas usam para receber e filtrar currículos.
@@ -97,7 +97,7 @@ A primeira versão fala com o recrutador **só por e-mail**. A mensagem no Linke
 | **API** | `backend/` | **Go** | Decidido |
 | **MCPs** | `backend/` 🟡 | **Go** | Decidido |
 | **Portal** | `frontend/` | React, TypeScript, Vite, Tailwind, Motion e Zustand | Em uso |
-| **Robô** | `apply_automation/` | Node.js 22+, agent-browser e Chromium | Em uso |
+| **Robô** | `apply_automation/` | Node.js 22.9+, agent-browser e Chromium | Em uso |
 | **Currículo** | `apply_automation/curriculo/` | LaTeX, Tectonic e um agente de IA | Em uso |
 | **Banco de dados** | `backend/` | PostgreSQL | Decidido |
 | **Contrato da API** | `backend/` | REST descrito em OpenAPI | Decidido |

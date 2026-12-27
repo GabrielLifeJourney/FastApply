@@ -8,7 +8,7 @@
 <img src="https://img.shields.io/badge/React%2019-111111?style=flat-square&logo=react&logoColor=00A9D5" alt="React 19" />
 <img src="https://img.shields.io/badge/TypeScript-111111?style=flat-square&logo=typescript&logoColor=00A9D5" alt="TypeScript" />
 <img src="https://img.shields.io/badge/Go-111111?style=flat-square&logo=go&logoColor=00A9D5" alt="Go" />
-<img src="https://img.shields.io/badge/Node.js%2022%2B-111111?style=flat-square&logo=nodedotjs&logoColor=00A9D5" alt="Node.js 22 ou mais novo" />
+<img src="https://img.shields.io/badge/Node.js%2022.9%2B-111111?style=flat-square&logo=nodedotjs&logoColor=00A9D5" alt="Node.js 22.9 ou mais novo" />
 <img src="https://img.shields.io/badge/LaTeX-111111?style=flat-square&logo=latex&logoColor=00A9D5" alt="LaTeX" />
 <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-FFCE00?style=flat-square&labelColor=111111" alt="Licença MIT" /></a>
 
@@ -36,7 +36,7 @@ O FastApply cuida da parte repetitiva de procurar emprego. Ele acha vagas remota
 | [Perfil](https://fastapply-three.vercel.app/#perfil) | Currículo em LaTeX com nota de ATS na hora |
 
 > [!IMPORTANT]
-> O projeto está em construção. O portal é um protótipo com **dados de exemplo**: a API já guarda candidaturas e entrevistas, mas o portal ainda não usa. Ele também não conversa com o robô. Nele, o robô, o Google Agenda e o Mentor IA são simulados.
+> O projeto está em construção. O portal é um protótipo com **dados de exemplo**: a API já guarda candidaturas e entrevistas e as leva para o Google Agenda, mas o portal ainda não usa. Ele também não conversa com o robô. Nele, o robô, o Google Agenda e o Mentor IA são simulados.
 
 ## O que tem aqui
 
@@ -44,26 +44,49 @@ O FastApply cuida da parte repetitiva de procurar emprego. Ele acha vagas remota
 |---|---|---|---|
 | [`frontend/`](frontend) | Portal de acompanhamento | React, TypeScript, Vite, Tailwind | Protótipo |
 | [`apply_automation/`](apply_automation) | Robô que busca vagas, adapta o currículo e envia | Node.js, LaTeX | Funciona pela linha de comando |
-| [`backend/`](backend) | API e MCP do FastApply | Go | Login pelo Discord, candidaturas e entrevistas prontos. Falta ligar o portal a eles |
+| [`backend/`](backend) | API e MCP do FastApply | Go | Login pelo Discord, candidaturas, entrevistas e Google Agenda prontos. Falta ligar o portal a eles |
 
 A visão completa, com stacks, squads e roteiro, está em **[PRODUTO.md](PRODUTO.md)**.
 
 ## Como rodar
 
+### Comandos
+
+Os comandos do projeto passam pelo `make`, na raiz. São os mesmos nomes para o portal, a API e o robô.
+
+```sh
+make help    # lista todos os comandos
+make setup   # cria os .env que faltam e instala as dependências
+make up      # sobe portal, API e banco
+```
+
+| Comando | Faz |
+|---|---|
+| `make setup` | Confere os programas, cria os `.env` que faltam (nunca muda um que já existe) e instala as dependências |
+| `make up` | Sobe tudo com Docker e acompanha as mudanças nos arquivos |
+| `make down` | Desliga tudo. Os dados do banco continuam guardados |
+| `make logs` | Mostra os logs. Para um serviço só: `make logs S=api` |
+| `make lint` | Procura erros comuns |
+| `make format` | Arruma o estilo do código. **Muda arquivos** |
+| `make format-check` | Confere o estilo, sem mudar nada |
+| `make typecheck` | Confere os tipos. Na API, compila |
+| `make test` | Roda os testes |
+| `make check` | Roda todas as verificações sem mudar nada e diz qual parte falhou |
+
+Para rodar em uma parte só, acrescente `-frontend`, `-backend` ou `-robo` ao comando, como em `make test-frontend` ou `make check-backend`. Os testes da API usam um banco de verdade: antes, rode `docker compose up -d --wait database`.
+
+#### No Windows
+
+O Windows não vem com `make`. Instale com `winget install ezwinports.make` (ou `choco install make`) e rode os comandos no **Git Bash**, que vem com o [Git for Windows](https://git-scm.com/download/win). O PowerShell e o Prompt de Comando não servem. Para os testes da API, o detector de corrida (`-race`) também precisa de um compilador C, como o gcc do [MSYS2](https://www.msys2.org/): `winget install MSYS2.MSYS2`, depois `pacman -S mingw-w64-ucrt-x86_64-gcc` no terminal do MSYS2, e coloque `C:\msys64\ucrt64\bin` no PATH.
+
 ### Tudo com Docker
 
 O jeito mais rápido de começar. Sobe o portal, a API e o banco com um comando, sem instalar Node nem Go. Precisa só do [Docker Desktop](https://www.docker.com/products/docker-desktop/) no Windows e no macOS, ou do Docker Engine com o Compose 2.22 ou mais novo no Linux.
 
-Só na primeira vez, crie a configuração:
+Só na primeira vez, crie a configuração com `make setup` (ou `cp .env.example .env`). Depois, suba tudo:
 
 ```sh
-cp .env.example .env
-```
-
-Depois, suba tudo:
-
-```sh
-docker compose up --watch
+make up
 ```
 
 A primeira subida demora alguns minutos, porque baixa as imagens e compila a API. Quando `docker compose ps` mostrar os três serviços como `healthy`, abra http://localhost:5173 e entre pelo Discord de mentira. Ao salvar um arquivo, o portal atualiza a tela e a API reinicia sozinha.
@@ -124,14 +147,14 @@ Toda pessoa ou agente que criar uma issue deve seguir o [padrão oficial dos car
 | `[Devops]` | `Devops` | Infraestrutura, CI e decisões gerais do projeto |
 
 1. Pegue uma issue do seu squad e coloque seu nome nela.
-2. Faça a mudança e rode as [verificações](#verificações) na pasta em que mexeu.
+2. Faça a mudança e rode `make check` (ou `make check-<parte>` na parte em que mexeu).
 3. Faça push direto na `main`, se for contribuidor, ou abra um PR com a label do squad e espere **2 aprovações**. Isso é um combinado do time: o GitHub não bloqueia.
 
 ### Verificações
 
 Em cada PR e push na `main`, o GitHub verifica os projetos cujas pastas ou workflows mudaram. Alterar `biome.jsonc` aciona o portal e o robô. Para reproduzir a CI, use Node 26, rode `npm ci` na pasta do projeto e execute os comandos de verificação abaixo. No portal, termine com `npm run build`. Os testes do robô usam simulações e dispensam credenciais e dados pessoais.
 
-Os comandos são os mesmos em `frontend/` e em `apply_automation/`. Os da API estão em [`backend/README.md`](backend/README.md#verificações).
+O jeito mais simples é `make check`, que roda tudo como na CI. Por baixo, ele chama os comandos abaixo, que são os mesmos em `frontend/` e em `apply_automation/`. Os da API estão em [`backend/README.md`](backend/README.md#verificações).
 
 | Comando | Faz |
 |---|---|

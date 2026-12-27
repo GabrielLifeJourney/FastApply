@@ -1,25 +1,20 @@
 import { useTela } from '@/estado/tela'
 import { DetalheCandidatura } from './DetalheCandidatura'
 import { FormularioNova } from './FormularioNova'
-import { MorphDialog } from './fluid/morph-dialog/MorphDialog'
-
-const TAMANHO = {
-  candidatura: 'w-[min(712px,100%)] h-full justify-self-end max-sm:w-full',
-  nova: 'w-[min(520px,100%)]',
-} as const
+import { Dialogo } from './ui/Dialogo'
 
 export function Modais() {
   const { modal, aberto, origem, fechar } = useTela()
   return (
-    <MorphDialog
-      open={aberto}
-      onClose={fechar}
-      from={origem?.isConnected ? origem : null}
-      labelledBy="titulo-modal"
-      className={`bg-superficie-cartao rounded-[32px] ${modal ? TAMANHO[modal.tipo] : ''}`}
+    <Dialogo
+      aberto={aberto && modal !== null}
+      aoFechar={fechar}
+      forma={modal?.tipo === 'candidatura' ? 'lateral' : 'central'}
+      rotulo="titulo-modal"
+      origem={origem}
     >
       {modal?.tipo === 'candidatura' && <DetalheCandidatura key={modal.id} id={modal.id} />}
-      {modal?.tipo === 'nova' && aberto && <FormularioNova />}
-    </MorphDialog>
+      {modal?.tipo === 'nova' && <FormularioNova />}
+    </Dialogo>
   )
 }
