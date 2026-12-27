@@ -87,6 +87,20 @@ test('termos lê negrito e a tabela de skills', () => {
   assert.ok(t.includes('PostgreSQL'))
 })
 
+teste('subtítulo aceita o que está no base ou nos fatos, sem senioridade', () => {
+  const curriculo = (subtitulo, skills) =>
+    `\\input{preamble}\n\\begin{document}\n{\\Huge Ana Souza}\n\\\\ \\ {${subtitulo}}\n\n\\textbf{Linguagens:} ${skills}\\par\n\\end{document}\n`
+  const recusado = (subtitulo, { skills = 'Java, Docker, Go', fatos = '' } = {}) =>
+    validar(curriculo(subtitulo, skills), { base: curriculo('Software Engineer', skills), fatos, ferramentas: [] }).some((e) => e.startsWith('o subtítulo'))
+
+  for (const aceito of ['Java Developer', 'Java Developer | Docker', 'Go Developer']) assert.equal(recusado(aceito), false, aceito)
+  assert.equal(recusado('Java Developer', { skills: 'Python' }), true)
+  assert.equal(recusado('Java Developer', { skills: 'Python', fatos: 'Projeto em Java 21.' }), false)
+  const comSenioridade = { fatos: 'Senior, Sr., Júnior, Estagiário e Tech Lead.' }
+  for (const titulo of ['Senior Java Developer', 'Sr. Java Developer', 'Desenvolvedor Java Júnior', 'Estagiário Java', 'Java Lead'])
+    assert.equal(recusado(titulo, comSenioridade), true, titulo)
+})
+
 test('extrairTex tira cercas e texto em volta', () => {
   assert.equal(
     extrairTex('Aqui está:\n```latex\n\\input{preamble}\n\\begin{document}\nx\n\\end{document}\n```'),
