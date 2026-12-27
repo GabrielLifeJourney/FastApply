@@ -12,15 +12,6 @@ export const NOME_ETAPA: Record<Etapa, string> = {
   recusada: 'Recusada',
 }
 
-export const COR_ETAPA: Record<Etapa, string> = {
-  enviada: 'var(--apagado)',
-  triagem: 'var(--azul)',
-  tecnica: 'light-dark(#846400, #ffce00)',
-  final: 'var(--tinta)',
-  oferta: 'var(--folha)',
-  recusada: 'var(--brasa)',
-}
-
 export const PLATAFORMAS = ['LinkedIn', 'Gupy', 'Ashby', 'Greenhouse', 'Lever'] as const
 export type Plataforma = (typeof PLATAFORMAS)[number]
 
@@ -67,6 +58,7 @@ export type Pendencia = {
   empresa: string
   cargo: string
   plataforma: Plataforma
+  aderencia: number
   respostas: number
 }
 

@@ -12,6 +12,7 @@ import (
 
 const (
 	tempoCabecalho    = 5 * time.Second
+	limiteCabecalho   = 16 << 10 // 16 KiB
 	tempoLeitura      = 10 * time.Second
 	tempoEscrita      = 15 * time.Second
 	tempoOcioso       = 60 * time.Second
@@ -34,6 +35,7 @@ func Novo(registro *slog.Logger, routes ...Route) *http.Server {
 	return &http.Server{
 		Handler:           registrarPedidos(registro, rotas),
 		ReadHeaderTimeout: tempoCabecalho,
+		MaxHeaderBytes:    limiteCabecalho,
 		ReadTimeout:       tempoLeitura,
 		WriteTimeout:      tempoEscrita,
 		IdleTimeout:       tempoOcioso,

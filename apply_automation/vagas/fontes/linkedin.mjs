@@ -16,7 +16,16 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { cargoConfigurado, empresaBloqueada, normalizarEmpresa, lerBloqueadas as lerBloqueadasComum, lerCargos as lerCargosComum } from './comum.mjs'
+import {
+  cargoConfigurado,
+  comandoUpload,
+  empresaBloqueada,
+  normalizarEmpresa,
+  lerBloqueadas as lerBloqueadasComum,
+  lerCargos as lerCargosComum,
+  lerCidades as lerCidadesComum,
+  naCidade,
+} from './comum.mjs'
 
 export const nome = 'linkedin'
 export const TETO_DIA = Number(process.env.LINKEDIN_TETO || 15)
@@ -55,6 +64,7 @@ function gravarJson(nomeArquivo, dados) {
 
 export const lerBloqueadas = () => lerBloqueadasComum(dir())
 export const lerCargos = () => lerCargosComum(dir())
+export const lerCidades = () => lerCidadesComum(dir())
 
 // ---------- Identificação ----------
 
@@ -204,23 +214,25 @@ const CARGOS_PT = [
   'desenvolvedor node',
 ]
 // Brasil (geoId 106057199) com cargos em pt e en; mundo (92000000) só em inglês. f_WT=2 remoto, f_AL Easy Apply.
-// Com cargos.json, os cargos da pessoa nos dois locais.
-export function buscasDaRodada(cargos = null) {
+// Com cargos.json, os cargos da pessoa nos dois locais. Com cidades.json, também cada cargo em cada cidade, só presencial
+// e híbrido (f_WT=1,3), pelo nome da cidade: o remoto segue como acima.
+export function buscasDaRodada(cargos = null, cidades = null) {
   const buscas = []
   const brasil = cargos?.cargos ?? [...CARGOS_EN, ...CARGOS_PT]
   const mundo = cargos?.cargos ?? CARGOS_EN
   for (const termo of brasil) buscas.push({ termo, local: 'Brazil', geoId: '106057199' })
   for (const termo of mundo) buscas.push({ termo, local: 'Worldwide', geoId: '92000000' })
+  for (const local of cidades ?? []) for (const termo of brasil) buscas.push({ termo, local, presencial: true })
   return buscas
 }
 
-export function urlDaBusca({ termo, local, geoId }, { dias = 3, inicio = 0 } = {}) {
+export function urlDaBusca({ termo, local, geoId = '', presencial = false }, { dias = 3, inicio = 0 } = {}) {
   const p = new URLSearchParams({
     keywords: termo,
     location: local,
-    geoId,
+    ...(geoId && { geoId }),
     f_AL: 'true',
-    f_WT: '2',
+    f_WT: presencial ? '1,3' : '2',
     f_TPR: `r${Math.max(1, Math.round(dias * 86400))}`,
     sortBy: 'DD',
     start: String(inicio),
@@ -267,7 +279,8 @@ export async function buscar({
   dormir = dormirPadrao,
   esperaBase = 8000,
   cargos = lerCargos(),
-  buscas = buscasDaRodada(cargos),
+  cidades = lerCidades(),
+  buscas = buscasDaRodada(cargos, cidades),
 } = {}) {
   const bloqueadas = lerBloqueadas()
   const vistas = lerJson('vistas.json', {})
@@ -290,7 +303,9 @@ export async function buscar({
           continue
         }
         if (!cartaoServe(cartao, vistas, cargos)) continue
-        candidatas.set(cartao.jobId, cartao)
+        // A busca por cidade traz também cidades vizinhas: fica só quem cita a cidade da pessoa.
+        if (busca.presencial && !naCidade(cartao.local, cidades)) continue
+        candidatas.set(cartao.jobId, { ...cartao, presencial: busca.presencial === true })
       }
       if (cartoes.length < 10) break
     }
@@ -332,7 +347,7 @@ export async function buscar({
       slug,
       titulo: pagina.titulo || cartao.titulo,
       local: cartao.local,
-      remoto: true,
+      remoto: !cartao.presencial,
       publicada,
       url,
       aplicar: pagina.easyApply === false ? 'externo' : url,
@@ -847,15 +862,17 @@ export async function enviar(
       }
       // O daemon do nav às vezes devolve "os error 11" no upload (a resposta se perde, o comando pode ter rodado):
       // confere a seleção e, se não pegou, prepara de novo e tenta mais uma vez.
-      nav(['upload', '[data-sb-upload="1"]', curriculoPdf], { tempo: 90000, tolerante: true })
+      const upload = comandoUpload('[data-sb-upload="1"]', curriculoPdf)
+      const nomePdf = basename(upload[2])
+      nav(upload, { tempo: 90000, tolerante: true })
       await dormir(5000)
       let depois = avaliar(SCRIPT_PASSO) ?? {}
-      if (depois.curriculo?.selecionado !== basename(curriculoPdf) && avaliar(SCRIPT_PREPARAR_UPLOAD)?.input) {
-        nav(['upload', '[data-sb-upload="1"]', curriculoPdf], { tempo: 90000, tolerante: true })
+      if (depois.curriculo?.selecionado !== nomePdf && avaliar(SCRIPT_PREPARAR_UPLOAD)?.input) {
+        nav(upload, { tempo: 90000, tolerante: true })
         await dormir(5000)
         depois = avaliar(SCRIPT_PASSO) ?? {}
       }
-      if (depois.curriculo?.selecionado !== basename(curriculoPdf)) {
+      if (depois.curriculo?.selecionado !== nomePdf) {
         capturar('curriculo')
         await descartar()
         return fim(
@@ -870,7 +887,7 @@ export async function enviar(
         )
       }
       curriculoCarregado = true
-      preenchidos.push(`currículo: ${basename(curriculoPdf)}`)
+      preenchidos.push(`currículo: ${nomePdf}`)
       continue
     }
     // Campos do passo.

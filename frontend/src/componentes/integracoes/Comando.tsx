@@ -19,7 +19,7 @@ export function Comando({ texto }: { texto: string }) {
       () => setEstado('falhou'),
     )
   return (
-    <div className="flex items-center gap-2 rounded-2xl bg-noite py-1.5 pr-1.5 pl-4 text-[#f5f5f5]">
+    <div className="flex items-center gap-2 rounded-2xl bg-noite py-1.5 pr-1.5 pl-4 text-neutro-claro">
       <code className="min-w-0 flex-1 overflow-x-auto py-2 font-mono text-[13px] whitespace-nowrap">{texto}</code>
       <button
         type="button"

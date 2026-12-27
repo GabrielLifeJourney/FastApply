@@ -53,6 +53,20 @@ func TestCarregar(t *testing.T) {
 	}
 }
 
+func TestLimitsComeFromTheEnvironment(t *testing.T) {
+	cfg, err := Carregar(ambiente(developmentWith(map[string]string{VarReadLimit: "200", VarWriteLimit: "50"})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ReadLimit != 200 || cfg.WriteLimit != 50 {
+		t.Errorf("limits = %d and %d, want 200 and 50", cfg.ReadLimit, cfg.WriteLimit)
+	}
+	cfg, _ = Carregar(ambiente(developmentWith(nil)))
+	if cfg.ReadLimit != 0 || cfg.WriteLimit != 0 {
+		t.Errorf("without the variables the limits are %d and %d, want 0 to keep the default", cfg.ReadLimit, cfg.WriteLimit)
+	}
+}
+
 func TestCarregarUsaInfoQuandoNaoHaNivel(t *testing.T) {
 	cfg, err := Carregar(ambiente(productionWith(nil)))
 	if err != nil {
@@ -108,6 +122,8 @@ func TestInvalidValuesAreRefusedWithoutBeingShown(t *testing.T) {
 		"port out of range":          {productionWith(map[string]string{VarEndereco: ":70000"}), VarEndereco},
 		"server is not a number":     {productionWith(map[string]string{VarDiscordServerID: secret}), VarDiscordServerID},
 		"proxies is negative":        {productionWith(map[string]string{VarProxies: "-1"}), VarProxies},
+		"read limit is not a number": {developmentWith(map[string]string{VarReadLimit: secret}), VarReadLimit},
+		"write limit is zero":        {developmentWith(map[string]string{VarWriteLimit: "0"}), VarWriteLimit},
 		"hosts differ":               {developmentWith(map[string]string{VarPortalURL: "http://127.0.0.1:5173"}), VarPortalURL},
 		"production without https": {productionWith(map[string]string{
 			VarPublicURL: "http://fastapply.test", VarPortalURL: "http://fastapply.test",

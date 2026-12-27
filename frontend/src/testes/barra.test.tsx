@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { domMax, LazyMotion } from 'motion/react'
 import { Barra } from '@/componentes/Barra'
@@ -16,7 +16,9 @@ const salvo = () => JSON.parse(localStorage.getItem('fastapply:aparencia') ?? '{
 beforeAll(() => {
   window.matchMedia = ((media: string) => ({ matches: true, media, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
 })
+const loja = useLoja.getState()
 beforeEach(() => {
+  useLoja.setState(loja, true)
   localStorage.clear()
   delete document.documentElement.dataset.theme
   useAparencia.setState({ tema: null, recolhida: false })
@@ -31,14 +33,13 @@ describe('barra lateral', () => {
     const fila = useLoja.getState().fila.length
     expect(within(lateral).getByRole('link', { name: `Fila do robô, ${fila} vagas esperando` })).toBeInTheDocument()
   })
-  it('no mobile, as telas sem aba marcam o Perfil', () => {
+  it('no mobile, as telas sem aba não mostram a barra', () => {
     render(
       <LazyMotion features={domMax} strict>
         <Barra rota="mentor" />
       </LazyMotion>,
     )
-    const abas = screen.getByRole('navigation', { name: 'Abas' })
-    expect(within(abas).getByRole('link', { name: 'Perfil' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('navigation', { name: 'Abas' })).not.toBeInTheDocument()
   })
   it('o menu da conta leva ao perfil e fecha com Esc', async () => {
     montar()
@@ -64,6 +65,13 @@ describe('barra lateral', () => {
     await userEvent.click(gatilho)
     await userEvent.click(screen.getByRole('menuitem', { name: 'Usar tema escuro' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+  it('a fila mostra o número novo quando muda', () => {
+    montar()
+    const antes = useLoja.getState().fila.length
+    act(() => useLoja.setState({ fila: useLoja.getState().fila.slice(1) }))
+    const [lateral] = screen.getAllByRole('navigation', { name: 'Principal' })
+    expect(within(lateral).getByRole('link', { name: `Fila do robô, ${antes - 1} vagas esperando` })).toBeInTheDocument()
   })
   it('ignora preferência estragada no navegador', async () => {
     localStorage.setItem('fastapply:aparencia', '{"tema":"roxo","recolhida":"sim"}')

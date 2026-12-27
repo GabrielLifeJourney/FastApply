@@ -9,7 +9,7 @@ export const FUNDO_COR: Record<CorBloco, string> = {
   rosa: 'bg-marca-rosa',
   violeta: 'bg-marca-violeta',
   amarelo: 'bg-marca-amarelo',
-  'lima-claro': 'bg-[color-mix(in_srgb,var(--marca-lima)_70%,#fff)]',
+  'lima-claro': 'bg-[color-mix(in_srgb,var(--marca-lima)_70%,var(--neutro-branco))]',
 }
 
 /** Painel: o fundo de cartão de cada bloco da tela. Sem borda: o fundo separa. */

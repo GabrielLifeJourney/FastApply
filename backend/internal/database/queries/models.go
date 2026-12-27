@@ -9,12 +9,16 @@ import (
 )
 
 type Account struct {
-	ID          string
-	DiscordID   string
-	Username    string
-	DisplayName string
-	Avatar      *string
-	CreatedAt   time.Time
+	ID                string
+	DiscordID         string
+	Username          string
+	DisplayName       string
+	Avatar            *string
+	CreatedAt         time.Time
+	ContactAutomation bool
+	ContactConsent    bool
+	ContactDailyLimit int32
+	TimeZone          string
 }
 
 type Application struct {
@@ -38,6 +42,42 @@ type ApplicationStage struct {
 	EnteredAt     time.Time
 }
 
+type GoogleCalendar struct {
+	ID        string
+	AccountID string
+	GoogleID  string
+	CreatedAt time.Time
+}
+
+type GoogleConnection struct {
+	AccountID         string
+	Connected         bool
+	Credential        []byte
+	CalendarID        *string
+	MayCreateCalendar bool
+	Problem           *string
+	Sending           bool
+	ReminderMinutes   int32
+	ChangeCount       int64
+	SyncedCount       int64
+	SyncedAt          *time.Time
+	Failures          int32
+	RetryAt           *time.Time
+	LeaseToken        *string
+	LeaseUntil        *time.Time
+}
+
+type GoogleEvent struct {
+	InterviewID    string
+	CalendarID     string
+	AccountID      string
+	Generation     int32
+	Present        bool
+	SentVersion    *time.Time
+	SentReminder   *int32
+	RefusedVersion *time.Time
+}
+
 type Interview struct {
 	ID             string
 	AccountID      string
@@ -49,6 +89,16 @@ type Interview struct {
 	Minutes        int32
 	TimeZone       string
 	Cancelled      bool
+	UpdatedAt      time.Time
+}
+
+type RecruiterContact struct {
+	ID             string
+	AccountID      string
+	ApplicationID  string
+	IdempotencyKey string
+	Status         string
+	ReservedAt     time.Time
 	UpdatedAt      time.Time
 }
 

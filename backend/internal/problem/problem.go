@@ -13,11 +13,14 @@ const (
 	NotFound        Code = "nao_encontrado"
 	OriginRefused   Code = "origem_recusada"
 	TooManyAttempts Code = "muitas_tentativas"
+	TooManyRequests Code = "muitos_pedidos"
 	Internal        Code = "erro_interno"
 	InvalidRequest  Code = "dados_invalidos"
 	InvalidFields   Code = "validacao_falhou"
 	Conflict        Code = "conflito"
 	TooLarge        Code = "pedido_grande"
+	// GoogleUnavailable is this copy of the API running without Google, not Google failing.
+	GoogleUnavailable Code = "google_indisponivel"
 )
 
 // Field says what is wrong with one field of the request.

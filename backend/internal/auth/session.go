@@ -27,20 +27,35 @@ func current(ctx context.Context) queries.FindSessionRow {
 	return ctx.Value(sessionKey{}).(queries.FindSessionRow)
 }
 
+// requireSession lets in who has a live session, within the limit of requests of the account.
 func (a *Auth) requireSession(next http.HandlerFunc) http.Handler {
+	return a.withSession(a.limitAccount, next)
+}
+
+// sessionLimit answers the request itself and returns false when it does not fit.
+type sessionLimit func(w http.ResponseWriter, r *http.Request, session queries.FindSessionRow) bool
+
+func (a *Auth) withSession(fits sessionLimit, next http.HandlerFunc) http.Handler {
 	return noStore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		token, ok := a.cookies.get(r, sessionCookie)
+		token, ok := a.cookies.Get(r, sessionCookie)
 		if !ok {
 			refuseSession(w)
 			return
 		}
+		if !a.mayLookUpSession(w, r) {
+			return
+		}
 		session, err := a.queries.FindSession(r.Context(), hashToken(token))
 		if errors.Is(err, pgx.ErrNoRows) {
+			a.countUnknownSession(r)
 			refuseSession(w)
 			return
 		}
 		if err != nil {
 			a.fail(w, r, err)
+			return
+		}
+		if !fits(w, r, session) {
 			return
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, session)))
@@ -51,6 +66,33 @@ func (a *Auth) requireSession(next http.HandlerFunc) http.Handler {
 func (a *Auth) Protect(next func(w http.ResponseWriter, r *http.Request, accountID string)) http.Handler {
 	return a.sameSite(a.requireSession(func(w http.ResponseWriter, r *http.Request) {
 		next(w, r, current(r.Context()).AccountID)
+	}))
+}
+
+// Visit guards a route the browser opens as a page: it says whose session it is, or "" without one,
+// so the route can send the person back to the portal instead of answering with JSON. It counts like
+// Protect: a session within its account's limit, and cookies of unknown sessions by origin.
+func (a *Auth) Visit(next func(w http.ResponseWriter, r *http.Request, accountID string)) http.Handler {
+	return noStore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		accountID := ""
+		if token, ok := a.cookies.Get(r, sessionCookie); ok {
+			if !a.mayLookUpSession(w, r) {
+				return
+			}
+			session, err := a.queries.FindSession(r.Context(), hashToken(token))
+			switch {
+			case errors.Is(err, pgx.ErrNoRows):
+				a.countUnknownSession(r)
+			case err != nil:
+				a.fail(w, r, err)
+				return
+			case !a.limitAccount(w, r, session):
+				return
+			default:
+				accountID = session.AccountID
+			}
+		}
+		next(w, r, accountID)
 	}))
 }
 

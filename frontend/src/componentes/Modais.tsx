@@ -1,25 +1,26 @@
 import { useTela } from '@/estado/tela'
 import { DetalheCandidatura } from './DetalheCandidatura'
 import { FormularioNova } from './FormularioNova'
-import { MorphDialog } from './fluid/morph-dialog/MorphDialog'
+import { FolhaPendencias } from './mobile/FolhaPendencias'
+import { Dialogo } from './ui/Dialogo'
 
-const TAMANHO = {
-  candidatura: 'w-[min(712px,100%)] h-full justify-self-end max-sm:w-full',
-  nova: 'w-[min(520px,100%)]',
-} as const
+/** No mobile, o detalhe tem o fundo das telas, e a nova candidatura ocupa boa parte da altura (M07 e M11). */
+const PAINEL = { candidatura: 'max-lg:bg-superficie-fundo', nova: 'max-lg:min-h-[58dvh]', pendencias: undefined } as const
 
 export function Modais() {
   const { modal, aberto, origem, fechar } = useTela()
   return (
-    <MorphDialog
-      open={aberto}
-      onClose={fechar}
-      from={origem?.isConnected ? origem : null}
-      labelledBy="titulo-modal"
-      className={`bg-superficie-cartao rounded-[32px] ${modal ? TAMANHO[modal.tipo] : ''}`}
+    <Dialogo
+      aberto={aberto && modal !== null}
+      aoFechar={fechar}
+      forma={modal?.tipo === 'candidatura' ? 'lateral' : 'central'}
+      rotulo="titulo-modal"
+      origem={origem}
+      className={modal ? PAINEL[modal.tipo] : undefined}
     >
       {modal?.tipo === 'candidatura' && <DetalheCandidatura key={modal.id} id={modal.id} />}
-      {modal?.tipo === 'nova' && aberto && <FormularioNova />}
-    </MorphDialog>
+      {modal?.tipo === 'nova' && <FormularioNova />}
+      {modal?.tipo === 'pendencias' && <FolhaPendencias />}
+    </Dialogo>
   )
 }
