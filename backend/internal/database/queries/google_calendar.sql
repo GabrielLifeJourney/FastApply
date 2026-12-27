@@ -88,8 +88,10 @@ WHERE account_id = @account_id AND lease_token = @token;
 -- The wait doubles from 1 minute up to 15, with up to a second of jitter.
 -- name: FailGoogleSync :exec
 UPDATE google_connection
-SET retry_at = now() + least(interval '15 minutes', interval '1 minute' * power(2, failures))
-        + random() * interval '1 second',
+SET retry_at = CASE WHEN change_count = @seen THEN
+        now() + least(interval '15 minutes', interval '1 minute' * power(2, least(failures, 4)))
+            + random() * interval '1 second'
+    END,
     failures = failures + 1
 WHERE account_id = @account_id AND lease_token = @token;
 

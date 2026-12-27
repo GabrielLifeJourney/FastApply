@@ -264,6 +264,26 @@ func TestABadClientIsATemporaryFailure(t *testing.T) {
 	}
 }
 
+func TestACalendarAPITurnedOffIsATemporaryFailure(t *testing.T) {
+	api := newAPI(t)
+	maria := api.login(t, "maria")
+	maria.schedule(maria.apply("Tacto", "Dev"), "Entrevista", minute(48*time.Hour), 60, saoPaulo)
+	maria.connect("ana")
+	api.sync(t)
+	maria.schedule(maria.apply("Globex", "Dev"), "Outra", minute(72*time.Hour), 60, saoPaulo)
+
+	api.google.FailNext("create the event", http.StatusForbidden, "accessNotConfigured", 1)
+	api.google.FailNext("read the calendar", http.StatusForbidden, "accessNotConfigured", 1)
+	api.sync(t)
+	if state := maria.connection(); state.State != "conectada" || !state.Failing || state.Pending != 1 {
+		t.Errorf("with the Calendar API off the connection is %+v", state)
+	}
+	api.google.Heal()
+	api.passTime(t)
+	api.sync(t)
+	api.event(t, "ana", "Outra · Globex")
+}
+
 // Criterion 20: Google forbids one event, and the calendar is still reachable.
 func TestAForbiddenEventGetsANewID(t *testing.T) {
 	api := newAPI(t)
@@ -341,6 +361,63 @@ func TestTheWaitDoublesUpToFifteenMinutesAndASuccessEndsIt(t *testing.T) {
 	if wait := api.waitSeconds(t, maria.id); wait < 58 || wait > 61 {
 		t.Errorf("after a success the next failure waits %.1fs, want 1 minute", wait)
 	}
+}
+
+func TestTheWaitStaysAtFifteenMinutesAfterManyFailures(t *testing.T) {
+	api := newAPI(t)
+	maria := api.login(t, "maria")
+	maria.schedule(maria.apply("Tacto", "Dev"), "Entrevista", minute(48*time.Hour), 60, saoPaulo)
+	maria.connect("ana")
+	api.exec(t, `UPDATE google_connection SET failures = 100 WHERE account_id = $1`, maria.id)
+
+	api.google.FailNext("create the event", http.StatusServiceUnavailable, "backendError", 1)
+	api.sync(t)
+	if wait := api.waitSeconds(t, maria.id); wait < 15*60-2 || wait > 15*60+1 {
+		t.Errorf("after 100 failures the next waits %.1fs, want 15 minutes", wait)
+	}
+}
+
+func TestAChangeDuringAFailingSyncIsTriedNow(t *testing.T) {
+	api := newAPI(t)
+	maria := api.login(t, "maria")
+	item := maria.schedule(maria.apply("Tacto", "Dev"), "Entrevista", minute(48*time.Hour), 60, saoPaulo)
+	maria.connect("ana")
+	api.exec(t, `UPDATE google_connection SET failures = 4 WHERE account_id = $1`, maria.id)
+
+	api.google.FailNext("create the event", http.StatusServiceUnavailable, "backendError", 1)
+	finish := api.syncHeld(t, "create the event")
+	maria.reschedule(item, "Entrevista", minute(49*time.Hour), 60, saoPaulo)
+	finish()
+	if wait := api.waitSeconds(t, maria.id); wait != -1 {
+		t.Errorf("the change waits %.1fs, want no wait", wait)
+	}
+	api.sync(t)
+	if got := api.event(t, "ana", "Entrevista · Tacto").Start; got != minute(49*time.Hour).In(mustZone(saoPaulo)).Format(time.RFC3339) {
+		t.Errorf("the event starts at %s, want the new time", got)
+	}
+}
+
+func TestAnInterviewThatEndedBeforeBeingPublishedIsNotCreated(t *testing.T) {
+	api := newAPI(t)
+	maria := api.login(t, "maria")
+	item := maria.schedule(maria.apply("Tacto", "Dev"), "Entrevista", minute(48*time.Hour), 60, saoPaulo)
+	maria.connect("ana")
+	api.google.FailNext("create the event", http.StatusServiceUnavailable, "backendError", 1)
+	api.sync(t)
+
+	api.exec(t, `UPDATE interview SET starts_at = now() - interval '2 hours' WHERE id = $1`, item.ID)
+	api.passTime(t)
+	api.sync(t)
+	if events := api.google.Events("ana"); len(events) != 0 {
+		t.Errorf("Google has %d events, want none in the past", len(events))
+	}
+	if state := maria.connection(); state.Failing || state.Pending != 0 {
+		t.Errorf("after the interview ended the connection is %+v", state)
+	}
+
+	maria.reschedule(item, "Entrevista", minute(72*time.Hour), 60, saoPaulo)
+	api.sync(t)
+	api.event(t, "ana", "Entrevista · Tacto")
 }
 
 // Criterion 22.

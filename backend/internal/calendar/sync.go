@@ -100,7 +100,7 @@ func (c *Calendar) syncAccount(ctx context.Context, accountID string, force bool
 		c.log.ErrorContext(ctx, "a sincronização não reservou a conta", "erro", err.Error())
 		return
 	}
-	p := &pass{c: c, stop: ctx, work: work, accountID: accountID, token: &token}
+	p := &pass{c: c, stop: ctx, work: work, accountID: accountID, token: &token, seen: row.ChangeCount}
 	defer func() {
 		if err := c.queries.ReleaseGoogleLease(work, queries.ReleaseGoogleLeaseParams{AccountID: accountID, LeaseToken: &token}); err != nil {
 			c.log.ErrorContext(ctx, "a sincronização não liberou a conta", "erro", err.Error())
@@ -118,6 +118,7 @@ type pass struct {
 	work      context.Context
 	accountID string
 	token     *string
+	seen      int64
 }
 
 func (p *pass) run(row queries.ClaimGoogleConnectionRow, force bool) error {
@@ -171,7 +172,7 @@ func (p *pass) run(row queries.ClaimGoogleConnectionRow, force bool) error {
 		return err
 	}
 	return p.c.queries.FinishGoogleSync(p.work, queries.FinishGoogleSyncParams{
-		Seen: row.ChangeCount, Confirmed: counts.Refused == 0, AccountID: p.accountID, Token: p.token,
+		Seen: p.seen, Confirmed: counts.Refused == 0, AccountID: p.accountID, Token: p.token,
 	})
 }
 
@@ -187,7 +188,7 @@ func (p *pass) end(err error) {
 		problem = stateNoCalendar
 	default:
 		p.c.log.WarnContext(p.stop, "a sincronização com o Google falhou", "erro", err.Error())
-		if err := p.c.queries.FailGoogleSync(p.work, queries.FailGoogleSyncParams{AccountID: p.accountID, Token: p.token}); err != nil {
+		if err := p.c.queries.FailGoogleSync(p.work, queries.FailGoogleSyncParams{Seen: p.seen, AccountID: p.accountID, Token: p.token}); err != nil {
 			p.c.log.ErrorContext(p.stop, "a falha da sincronização não foi salva", "erro", err.Error())
 		}
 		return
@@ -303,7 +304,7 @@ func (p *pass) put(session *google.Session, calendar queries.GoogleCalendarsRow,
 	}
 	fields := eventFields(item, reminder, time.Now())
 	for range 3 {
-		id := eventID(item.ID, generation)
+		id, neverPublished := eventID(item.ID, generation), false
 		if !mayExist {
 			if err := p.ready(); err != nil {
 				return err
@@ -344,18 +345,24 @@ func (p *pass) put(session *google.Session, calendar queries.GoogleCalendarsRow,
 			if !errors.Is(err, google.ErrNotFound) && !errors.Is(err, google.ErrForbidden) {
 				return err
 			}
+			neverPublished = errors.Is(err, google.ErrNotFound) && item.SentVersion == nil
 		}
 		if err := p.checkCalendar(session, calendar); err != nil {
 			return err
 		}
+		present := !neverPublished || !ended(item, time.Now())
 		if err := p.c.queries.NextGoogleGeneration(p.work, queries.NextGoogleGenerationParams{
-			Present: true, InterviewID: item.ID, CalendarID: calendar.ID,
-		}); err != nil {
+			Present: present, InterviewID: item.ID, CalendarID: calendar.ID,
+		}); err != nil || !present {
 			return err
 		}
 		generation, mayExist = generation+1, false
 	}
 	return fmt.Errorf("%w: the event ids kept being taken", google.ErrUnavailable)
+}
+
+func ended(item queries.GoogleWorkRow, now time.Time) bool {
+	return !item.StartsAt.Add(time.Duration(item.Minutes) * time.Minute).After(now)
 }
 
 func (p *pass) sent(calendar queries.GoogleCalendarsRow, item queries.GoogleWorkRow, reminder int) error {

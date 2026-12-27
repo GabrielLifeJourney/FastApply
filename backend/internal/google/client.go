@@ -260,14 +260,14 @@ func (s *Session) call(ctx context.Context, op, method, path string, query url.V
 	return fmt.Errorf("%w: %s: status %d, %s", classify(status, reason), op, status, safe(reason))
 }
 
+var permissionReasons = []string{"forbidden", "insufficientPermissions", "requiredAccessLevel", "forbiddenForNonOrganizer"}
+
 // classify follows Google's guide to Calendar errors.
 func classify(status int, reason string) error {
 	switch {
 	case status == http.StatusBadRequest:
 		return ErrRefused
-	case status == http.StatusForbidden && (reason == "rateLimitExceeded" || reason == "userRateLimitExceeded" || reason == "quotaExceeded"):
-		return ErrUnavailable
-	case status == http.StatusForbidden:
+	case status == http.StatusForbidden && slices.Contains(permissionReasons, reason):
 		return ErrForbidden
 	case status == http.StatusNotFound || status == http.StatusGone:
 		return ErrNotFound
