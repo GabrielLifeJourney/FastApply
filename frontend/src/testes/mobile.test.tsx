@@ -149,6 +149,23 @@ describe('busca em tela cheia', () => {
     await waitFor(() => expect(location.hash).toBe('#candidaturas'))
     await fechou()
   })
+  it('acha a tela Seus dados, que só existe no mobile', async () => {
+    await abrirBusca()
+    await userEvent.type(screen.getByRole('combobox'), 'seus dados')
+    await userEvent.click(screen.getByRole('option', { name: 'Seus dados' }))
+    await fechou()
+    expect(location.hash).toBe('#dados')
+  })
+  it('Ctrl+K abre a busca, mas não por trás de um modal', async () => {
+    await abrir('candidaturas', 'Candidaturas')
+    act(() => useTela.getState().abrir({ tipo: 'nova' }))
+    await screen.findByRole('dialog')
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await userEvent.keyboard('{Control>}k{/Control}')
+    expect(await screen.findByRole('dialog', { name: 'Busca' })).toBeInTheDocument()
+  })
   it('abre a candidatura escolhida', async () => {
     await abrirBusca()
     const [primeira] = useLoja.getState().candidaturas

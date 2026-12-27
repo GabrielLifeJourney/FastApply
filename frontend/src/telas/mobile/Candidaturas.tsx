@@ -4,7 +4,7 @@ import { Animado } from '@/componentes/icones/Animado'
 import { SearchIcon } from '@/componentes/icones/search'
 import { Pagina } from '@/componentes/mobile/Pagina'
 import { Chip } from '@/componentes/ui/Chip'
-import { COR_DA_ETAPA, FUNDO_CARTAO } from '@/componentes/ui/Etapa'
+import { FUNDO_DA_ETAPA, PONTO_DA_ETAPA } from '@/componentes/ui/Etapa'
 import { agruparPorEtapa } from '@/dominio/funil'
 import { type Candidatura, ETAPAS, NOME_ETAPA } from '@/dominio/tipos'
 import { abrirBusca } from '@/estado/busca'
@@ -67,7 +67,7 @@ export default function Candidaturas() {
                 ativa ? 'bg-neutro-claro px-4 text-texto-sobre-cor texto-botao' : 'bg-superficie-elevada pr-3 pl-2.5 text-texto-principal texto-detalhe-forte',
               )}
             >
-              {!ativa && <span aria-hidden className="size-2 rounded-full" style={{ background: COR_DA_ETAPA[e] }} />}
+              {!ativa && <span aria-hidden className="size-2 rounded-full" style={{ background: PONTO_DA_ETAPA[e] }} />}
               {NOME_ETAPA[e]} <span>{grupos[e].length}</span>
             </button>
           )
@@ -131,7 +131,7 @@ const Cartao = memo(function Cartao({ candidatura: c, entrevista }: { candidatur
       type="button"
       onClick={(e) => abrir({ tipo: 'candidatura', id: c.id }, e.currentTarget)}
       className="relative flex w-full flex-col rounded-bloco px-3.5 pt-11 text-left text-texto-sobre-cor"
-      style={{ height: ALTURA, background: FUNDO_CARTAO[c.etapa] }}
+      style={{ height: ALTURA, background: FUNDO_DA_ETAPA[c.etapa] }}
     >
       <span className="absolute top-2.5 left-3 flex h-[22px] items-center">
         {aviso ? (

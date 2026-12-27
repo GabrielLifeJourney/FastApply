@@ -13,13 +13,13 @@ export default function Entrar() {
       <div className="mx-auto flex min-h-full max-w-[640px] flex-col px-4 pt-[calc(env(safe-area-inset-top)+52px)] pb-[max(38px,env(safe-area-inset-bottom))] max-[359px]:pt-[calc(env(safe-area-inset-top)+24px)] max-[359px]:pb-[max(20px,env(safe-area-inset-bottom))]">
         <Marca className="size-[88px] rounded-[24px] [&>svg]:w-14" />
         <h1 className="mt-11 text-texto-principal titulo-destaque max-[359px]:mt-8 max-[359px]:text-[30px]">
-          Suas candidaturas <span className="block text-marca-ciano-claro">no piloto automático.</span>
+          Suas candidaturas <span className="block text-texto-ciano">no piloto automático.</span>
         </h1>
         <p className="mt-3 text-texto-apagado texto-corpo">O robô envia, você só aparece nas entrevistas.</p>
         <ul className="mt-11 mb-8 grid gap-4 max-[359px]:mt-8">
           {VANTAGENS.map((item) => (
             <li key={item} className="flex items-center gap-3 text-texto-principal texto-legenda">
-              <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-marca-ciano-chip text-marca-ciano-claro texto-botao">
+              <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-marca-ciano-chip text-texto-ciano texto-botao">
                 ✓
               </span>
               {item}

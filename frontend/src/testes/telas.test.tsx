@@ -4,6 +4,7 @@ import { domMax, LazyMotion } from 'motion/react'
 import { useLoja } from '@/estado/loja'
 import { Lista } from '@/componentes/Lista'
 import { FormularioNova } from '@/componentes/FormularioNova'
+import { Topo } from '@/componentes/Topo'
 import Fila from '@/telas/Fila'
 import Mentor from '@/telas/Mentor'
 import Perfil from '@/telas/Perfil'
@@ -47,6 +48,10 @@ describe('loja', () => {
 })
 
 describe('telas', () => {
+  it('o selo de dados de exemplo não depende do tamanho da tela', () => {
+    render(<Topo rota="candidaturas" />)
+    expect(screen.getByText('Dados de exemplo').closest('[class*="hidden"]')).toBeNull()
+  })
   it('a fila mostra todas as próximas vagas sem rolagem própria', () => {
     const { container } = montar(<Fila />)
     expect(container.querySelectorAll('ol > li')).toHaveLength(inicial.fila.length - 1)

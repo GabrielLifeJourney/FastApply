@@ -3,6 +3,7 @@ import * as m from 'motion/react-m'
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Avisos } from './componentes/Avisos'
 import { Barra } from './componentes/Barra'
+import { Carregamento } from './componentes/Carregamento'
 import { Modais } from './componentes/Modais'
 import { BuscaCheia } from './componentes/mobile/BuscaCheia'
 import { Topo } from './componentes/Topo'
@@ -58,7 +59,7 @@ function Conteudo() {
     void useSessao.getState().carregar()
   }, [])
   if (situacao === 'dentro') return <Portal />
-  if (desktop) return <Entrar />
+  if (desktop) return situacao === 'carregando' ? <Carregamento sessao /> : <Entrar />
   if (situacao !== 'carregando') return <EntrarMobile />
   return (
     <>
@@ -95,7 +96,7 @@ function Portal() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8, transition: { duration: 0.12 } }}
               >
-                <Suspense fallback={desktop ? null : <Carregando rota={rota} />}>
+                <Suspense fallback={desktop ? <Carregamento /> : <Carregando rota={rota} />}>
                   <Tela />
                 </Suspense>
               </m.div>

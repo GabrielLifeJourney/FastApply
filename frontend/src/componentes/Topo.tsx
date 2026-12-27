@@ -5,6 +5,7 @@ import { useTela } from '@/estado/tela'
 import { Busca } from './Busca'
 import { useCabecalho } from './resumo'
 import { Botao } from './ui/Botao'
+import { Chip } from './ui/Chip'
 
 const NOME: Record<RotaDesktop, string> = {
   hoje: 'Hoje',
@@ -44,11 +45,13 @@ export function Topo({ rota = 'hoje' }: { rota?: RotaDesktop }) {
               {parte}
             </span>
           ))}
+          <Chip tipo="contador" className="ml-1">
+            Dados de exemplo
+          </Chip>
         </p>
       </div>
 
       <div className="flex min-w-0 items-center justify-end gap-2.5 pt-2">
-        <span className="hidden text-texto-fraco texto-detalhe 2xl:block">Dados de exemplo</span>
         <Busca />
         <Botao onClick={(e) => abrir({ tipo: 'nova' }, e.currentTarget)}>
           <Animado icone={PlusIcon} className="size-[18px]" />

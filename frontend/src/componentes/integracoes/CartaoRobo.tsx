@@ -132,7 +132,7 @@ function LinhaConta({ conta, dados: { logada, teto }, enviadas }: { conta: Conta
         {logada ? (
           <>
             <span aria-hidden className="hidden h-1.5 w-40 overflow-hidden rounded-full bg-superficie-elevada sm:block">
-              <span className="block h-full rounded-full bg-marca-ciano" style={{ width: `${teto === 0 ? 0 : Math.min(100, (enviadas / teto) * 100)}%` }} />
+              <span className="block h-full rounded-full bg-progresso-ciano" style={{ width: `${teto === 0 ? 0 : Math.min(100, (enviadas / teto) * 100)}%` }} />
             </span>
             <LimitePorDia conta={conta} teto={teto} />
           </>

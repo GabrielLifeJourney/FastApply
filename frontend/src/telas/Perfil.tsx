@@ -118,7 +118,7 @@ export default function Perfil() {
           Currículo em LaTeX
         </label>
         <div className="flex flex-wrap items-center gap-4 rounded-bloco bg-superficie-elevada p-4">
-          <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-marca-ciano-chip text-marca-ciano-claro texto-micro-forte">
+          <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-marca-ciano-chip text-texto-ciano texto-micro-forte">
             .tex
           </span>
           <span className="min-w-0 flex-1 max-lg:min-w-40">
@@ -200,6 +200,7 @@ export function Medidor({ nota, compacto = false }: { nota: number; compacto?: b
             strokeWidth={4}
             strokeLinecap="round"
             initial={false}
+            // Hex do texto-sobre-cor: o medidor fica no bloco amarelo nos dois temas, e o motion interpola cor concreta.
             animate={{ stroke: p.ordem < cheios ? '#111111' : 'rgba(17,17,17,0.22)' }}
             transition={{ delay: p.ordem * 0.008 }}
           />

@@ -20,7 +20,7 @@ Procurar emprego virou trabalho repetitivo: achar a vaga, ajustar o currículo, 
 
 O FastApply faz essa parte. Ele **acha vagas, adapta o currículo para cada uma, envia a candidatura, fala com o recrutador e mostra o andamento num portal**. A pessoa fica com o que só ela pode fazer: conversar, se preparar e escolher.
 
-**Para quem é:** 🟡 pessoas de tecnologia no Brasil que procuram vaga remota, aqui ou fora.
+**Para quem é:** 🟡 pessoas de tecnologia no Brasil que procuram vaga remota, aqui ou fora (e, se listarem cidades em `cidades.json`, presencial ou híbrida nelas).
 
 **Modelo:** o FastApply é **open source**, com [licença MIT](LICENSE), e não tem fins lucrativos. Qualquer pessoa pode usar, estudar e contribuir.
 
@@ -97,7 +97,7 @@ A primeira versão fala com o recrutador **só por e-mail**. A mensagem no Linke
 | **API** | `backend/` | **Go** | Decidido |
 | **MCPs** | `backend/` 🟡 | **Go** | Decidido |
 | **Portal** | `frontend/` | React, TypeScript, Vite, Tailwind, Motion e Zustand | Em uso |
-| **Robô** | `apply_automation/` | Node.js 22+, agent-browser e Chromium | Em uso |
+| **Robô** | `apply_automation/` | Node.js 22.9+, agent-browser e Chromium | Em uso |
 | **Currículo** | `apply_automation/curriculo/` | LaTeX, Tectonic e um agente de IA | Em uso |
 | **Banco de dados** | `backend/` | PostgreSQL | Decidido |
 | **Contrato da API** | `backend/` | REST descrito em OpenAPI | Decidido |

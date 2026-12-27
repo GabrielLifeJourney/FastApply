@@ -37,7 +37,7 @@ export default function Hoje() {
       </p>
       <h1 className="mt-1.5 text-texto-principal titulo-destaque">
         Seu robô {enviadas === 0 ? 'ainda não enviou' : 'enviou'}{' '}
-        <span className="block text-marca-ciano-claro">{enviadas === 0 ? 'vagas hoje.' : `${plural(enviadas, 'vaga', 'vagas')} hoje.`}</span>
+        <span className="block text-texto-ciano">{enviadas === 0 ? 'vagas hoje.' : `${plural(enviadas, 'vaga', 'vagas')} hoje.`}</span>
       </h1>
 
       <div className="mt-[22px] grid grid-cols-2 gap-3 text-texto-sobre-cor">

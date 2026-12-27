@@ -11,9 +11,11 @@ import { useTela } from '@/estado/tela'
 import { TELAS } from '../Busca'
 import { LogoEmpresa } from '../Empresa'
 import { BotaoRedondo } from '../ui/BotaoRedondo'
+import { useDialogoAberto } from '../ui/dialogoAberto'
 
 const MAXIMO = 30
 const RECENTES = 6
+const TELAS_DO_MOBILE: [Rota, string][] = [...TELAS, ['dados', 'Seus dados']]
 /** Os atalhos que aparecem enquanto nenhuma tela combina com a busca. */
 const ATALHOS: Rota[] = ['agenda', 'analises', 'integracoes']
 
@@ -24,6 +26,7 @@ export function BuscaCheia() {
     const atalho = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k') return
       e.preventDefault()
+      if (useDialogoAberto.getState().dialogo) return
       abrirBusca()
     }
     addEventListener('keydown', atalho)
@@ -42,8 +45,8 @@ function Painel() {
     () => filtrar(candidaturas, { busca, etapa: 'todas', plataforma: 'todas' }).slice(0, termo === '' ? RECENTES : MAXIMO),
     [candidaturas, busca, termo],
   )
-  const combinam = termo === '' ? [] : TELAS.filter(([, nome]) => normalizar(nome).includes(termo))
-  const telas = combinam.length > 0 ? combinam : TELAS.filter(([rota]) => ATALHOS.includes(rota))
+  const combinam = termo === '' ? [] : TELAS_DO_MOBILE.filter(([, nome]) => normalizar(nome).includes(termo))
+  const telas = combinam.length > 0 ? combinam : TELAS_DO_MOBILE.filter(([rota]) => ATALHOS.includes(rota))
 
   useEffect(
     () => () => {
