@@ -1,5 +1,48 @@
 @import "tailwindcss";
 
+@media (prefers-reduced-motion: no-preference) {
+  .animacao-arremesso {
+    animation: arremesso 1.4s ease-in-out infinite;
+  }
+
+  .animacao-piscar {
+    animation: piscar 4s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
+
+/* Posições relativas à largura da marca, conforme o storyboard L02. */
+@keyframes arremesso {
+  0% {
+    transform: translate(-125%, 24%) rotate(0deg) scale(0.64);
+  }
+  20% {
+    transform: translate(-55%, -36%) rotate(260deg) scale(0.76);
+  }
+  43% {
+    transform: translate(26%, -78%) rotate(620deg) scale(0.87);
+  }
+  66% {
+    transform: translate(116%, -32%) rotate(980deg) scale(0.76);
+  }
+  86%,
+  100% {
+    transform: translate(0, 0) rotate(1080deg) scale(1);
+  }
+}
+
+@keyframes piscar {
+  0%,
+  91%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
 /*
   Tema do design v2 (design/fastapply.figcraft, coleção FastApply).
   Cada variável do arquivo vira uma cor do Tailwind com o mesmo nome, trocando "/" por "-":
@@ -29,6 +72,8 @@
   --color-marca-ciano: var(--marca-ciano);
   --color-marca-ciano-claro: var(--marca-ciano-claro);
   --color-marca-ciano-medio: var(--marca-ciano-medio);
+  --color-barra-ciano-hover: var(--barra-ciano-hover);
+  --color-progresso-ciano: var(--progresso-ciano);
   --color-marca-ciano-escuro: var(--marca-ciano-escuro);
   --color-marca-ciano-profundo: var(--marca-ciano-profundo);
   --color-marca-ciano-chip: var(--marca-ciano-chip);
@@ -99,6 +144,8 @@
   --marca-ciano: #00a9d5;
   --marca-ciano-claro: #35c3e8;
   --marca-ciano-medio: light-dark(#418da3, #2a7088); /* barras dos gráficos: 3:1 sobre o cartão claro */
+  --barra-ciano-hover: light-dark(#418da3, #358caa);
+  --progresso-ciano: light-dark(var(--tom-ciano), var(--marca-ciano));
   --marca-ciano-escuro: #0a8aaf;
   --marca-ciano-profundo: light-dark(#d4eef6, #11353f);
   --marca-ciano-chip: light-dark(#d9f1f8, #0d3440);
@@ -409,15 +456,20 @@
   overflow: visible;
   pointer-events: none;
 }
-@media (width < 64rem) {
-  #avisos {
-    bottom: 120px;
-  }
-}
 #avisos > * {
   pointer-events: auto;
   width: fit-content;
   margin-inline: auto;
+}
+/* No mobile, o aviso fica embaixo, 20px acima da barra de abas (16 de margem e 76 de altura). */
+@media (width < 64rem) {
+  #avisos {
+    inset: auto 0 calc(max(16px, env(safe-area-inset-bottom)) + 96px);
+    padding: 0 16px;
+  }
+  #avisos > * {
+    margin-inline: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

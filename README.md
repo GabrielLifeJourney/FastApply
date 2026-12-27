@@ -8,7 +8,7 @@
 <img src="https://img.shields.io/badge/React%2019-111111?style=flat-square&logo=react&logoColor=00A9D5" alt="React 19" />
 <img src="https://img.shields.io/badge/TypeScript-111111?style=flat-square&logo=typescript&logoColor=00A9D5" alt="TypeScript" />
 <img src="https://img.shields.io/badge/Go-111111?style=flat-square&logo=go&logoColor=00A9D5" alt="Go" />
-<img src="https://img.shields.io/badge/Node.js%2022%2B-111111?style=flat-square&logo=nodedotjs&logoColor=00A9D5" alt="Node.js 22 ou mais novo" />
+<img src="https://img.shields.io/badge/Node.js%2022.9%2B-111111?style=flat-square&logo=nodedotjs&logoColor=00A9D5" alt="Node.js 22.9 ou mais novo" />
 <img src="https://img.shields.io/badge/LaTeX-111111?style=flat-square&logo=latex&logoColor=00A9D5" alt="LaTeX" />
 <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-FFCE00?style=flat-square&labelColor=111111" alt="Licença MIT" /></a>
 
@@ -36,7 +36,7 @@ O FastApply cuida da parte repetitiva de procurar emprego. Ele acha vagas remota
 | [Perfil](https://fastapply-three.vercel.app/#perfil) | Currículo em LaTeX com nota de ATS na hora |
 
 > [!IMPORTANT]
-> O projeto está em construção. O portal é um protótipo com **dados de exemplo**: a API já guarda candidaturas e entrevistas, mas o portal ainda não usa. Ele também não conversa com o robô. Nele, o robô, o Google Agenda e o Mentor IA são simulados.
+> O projeto está em construção. O portal é um protótipo com **dados de exemplo**: a API já guarda candidaturas e entrevistas e as leva para o Google Agenda, mas o portal ainda não usa. Ele também não conversa com o robô. Nele, o robô, o Google Agenda e o Mentor IA são simulados.
 
 ## O que tem aqui
 
@@ -44,7 +44,7 @@ O FastApply cuida da parte repetitiva de procurar emprego. Ele acha vagas remota
 |---|---|---|---|
 | [`frontend/`](frontend) | Portal de acompanhamento | React, TypeScript, Vite, Tailwind | Protótipo |
 | [`apply_automation/`](apply_automation) | Robô que busca vagas, adapta o currículo e envia | Node.js, LaTeX | Funciona pela linha de comando |
-| [`backend/`](backend) | API e MCP do FastApply | Go | Login pelo Discord, candidaturas e entrevistas prontos. Falta ligar o portal a eles |
+| [`backend/`](backend) | API e MCP do FastApply | Go | Login pelo Discord, candidaturas, entrevistas e Google Agenda prontos. Falta ligar o portal a eles |
 
 A visão completa, com stacks, squads e roteiro, está em **[PRODUTO.md](PRODUTO.md)**.
 

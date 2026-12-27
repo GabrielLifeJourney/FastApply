@@ -10,4 +10,3 @@ export default function Integracoes() {
     </div>
   )
 }
-import '@/mono.css'
