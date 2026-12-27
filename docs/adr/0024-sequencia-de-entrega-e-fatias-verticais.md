@@ -25,7 +25,7 @@ A Issue #13 cobre conta e LGPD, protocolo do robô, IA local, Mentor, MCP e gove
 | 8 | Governança e validação final: CI, CODEOWNERS, rulesets e testes ponta a ponta | 2 a 7 (preparação pode começar antes) |
 
 3. Cada card de implementação deve ter contrato OpenAPI/ADR correspondente, migração quando aplicável e testes; nenhum card cliente/robô começa antes do contrato que ele consome.
-4. O fluxo de entrega de contato com recrutador faz parte da integração vertical/protocolo único e depende do envio confirmado e das regras de contato da Issue #13, convergindo com o PR #90 conforme a [ADR-0020](0020-prs-existentes-e-convergencia.md).
+4. O fluxo de entrega de contato com recrutador da Issue #34 depende da Issue #13 e do envio confirmado. Deve partir da autorização de contato já integrada pelo PR #90, conforme a [ADR-0020](0020-prs-existentes-e-convergencia.md).
 
 ### Fatias verticais e dependências para os próximos cards
 
@@ -41,7 +41,7 @@ A Issue #13 cobre conta e LGPD, protocolo do robô, IA local, Mentor, MCP e gove
 | **F7 — Governança e validação final** | Remover filtros `paths` de `pull_request`, `.github/CODEOWNERS`, rulesets em `main`/`dev`, 2 aprovações em caminhos protegidos, testes ponta a ponta e conferência dos critérios v1 | Pode preparar desde F1; enforcement final depende de F1–F6 | Devops, Backend, IA, Frontend |
 
 5. As dependências acima não impedem trabalho paralelo quando o contrato estiver fechado, mas bloqueiam o início de clientes/robô/MCP que dependam de rotas ou payloads ainda não definidos.
-6. Os PRs #85 e #88 seguem fluxo normal; #87 e #90 seguem a [ADR-0020](0020-prs-existentes-e-convergencia.md).
+6. Os PRs #85, #88 e #90 já integram a `dev`; o #87 permanece aberto e sua convergência segue a [ADR-0020](0020-prs-existentes-e-convergencia.md).
 
 ## Consequências
 

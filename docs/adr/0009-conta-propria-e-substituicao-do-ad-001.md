@@ -1,9 +1,9 @@
 # ADR-0009 — Conta própria com e-mail e senha e substituição do AD-001
 
-- **Status:** Aceita
+- **Status:** Proposta — aguarda aprovação formal do mantenedor
 - **Data:** 2026-12-24
 - **Decisões relacionadas:** Q1, Q3, Q17
-- **Substitui:** `AD-001` (login exclusivamente pelo Discord)
+- **Substituiria:** `AD-001` (login exclusivamente pelo Discord), após aprovação
 
 ## Contexto
 
@@ -18,7 +18,7 @@ A troca precisa preservar as contas e os dados existentes durante uma janela de 
 3. O e-mail é verificado por link enviado pelo driver de e-mail definido na [ADR-0015](0015-email-transacional-smtp-e-captura-local.md). A recuperação de senha usa o mesmo canal.
 4. A sessão dura **30 dias com renovação**, usa cookie `HttpOnly`, `Secure` e `SameSite=Lax` e exige proteção CSRF nos métodos que mudam estado.
 5. Aplicam-se limite de tentativas de login, mensagens idênticas para conta existente e inexistente, isolamento total entre contas e respostas de recurso alheio indistinguíveis de recurso inexistente.
-6. O `AD-001` fica **revogado e substituído** por esta ADR. O histórico do `AD-001` permanece no `.specs/STATE.md`.
+6. Após aprovação formal e implementação do corte, o `AD-001` ficará **revogado e substituído** por esta ADR. Até lá, permanece vigente no `.specs/STATE.md`.
 7. O Discord não é modelo de login do v1. Ele permanece apenas como mecanismo temporário e delimitado da ponte de migração descrita na [ADR-0011](0011-migracao-das-contas-discord.md), até a remoção dos endpoints correspondentes.
 8. Exportação de dados e exclusão de conta fazem parte da conta própria, conforme a [ADR-0016](0016-lgpd-exclusao-auditoria-e-backup.md).
 

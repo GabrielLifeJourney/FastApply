@@ -6,19 +6,19 @@
 
 ## Contexto
 
-Há trabalho aberto relacionado ao tema em branches/PRs fora da branch atual: #85 (`fix/robo`: `--seco` antes do envio), #88 (`fix/robo`: carregar `.env` nos comandos), #87 (`frontend`: integração de candidaturas reais, base `dev`) e #90 (`backend`: autorizar contato com recrutador e registrar resultado, base `main`, ligado ao card #34). A Issue #13 redefine autenticação, permissão de envio, contato e fonte de verdade.
+Os PRs #85 (`--seco` antes do envio), #88 (carregar `.env` nos comandos) e #90 (autorizar contato com recrutador e registrar resultado, ligado ao card #34) já foram integrados à `dev`. O PR #87 (integração de candidaturas reais) permanece aberto. A Issue #13 propõe autenticação, permissão de envio de candidaturas e fonte de verdade para o protocolo.
 
 ## Decisão
 
-1. Os PRs **#85 e #88** seguem o fluxo normal de revisão e merge.
+1. Os PRs **#85, #88 e #90** já integram a `dev`; o protocolo futuro deve partir do comportamento existente.
 2. O PR **#87** é preservado como base ajustável para a integração do portal; seu cliente/API será ajustado ao contrato v1, sem descartar o trabalho útil.
-3. O PR **#90** e o trabalho de contato convergem para o protocolo único de permissão/contato. Não podem existir duas autorizações de envio concorrentes nem implementações duplicadas de contato.
+3. O `contact.Reserve` do #90 já concede a autorização única para enviar um contato com recrutador: a primeira reserva devolve `allowed=true`, enquanto a repetição da chave não concede novo envio. O protocolo de `application_send_permission` proposto para **envio da candidatura** deve reutilizar as mesmas garantias de idempotência, posse e tetos, sem substituir `contact.Reserve` nem criar uma segunda autorização para contato.
 4. Nenhuma alteração em PRs, branches ou issues é feita por este pacote documental.
 
 ## Consequências
 
 - A integração do portal deve consumir o contrato OpenAPI v1 e preservar as rotas/tabelas atuais conforme a [ADR-0010](0010-nomes-rotas-compatibilidade-e-modelo-v1.md).
-- A parte de contato do #90 deve ser incorporada/supersedida pelo protocolo de `application_send_permission`, `recruiter_contact` e tetos, sem segunda via de autorização.
+- A implementação futura de `application_send_permission` deve autorizar o envio da candidatura; `contact.Reserve` continua sendo a autorização de envio do contato com recrutador, sem duas vias concorrentes para a mesma operação.
 - O alinhamento desses PRs ocorre nos cards de integração vertical e contato da [ADR-0024](0024-sequencia-de-entrega-e-fatias-verticais.md).
 
 ## Ressalvas

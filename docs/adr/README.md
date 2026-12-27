@@ -2,7 +2,7 @@
 
 Este diretório guarda as ADRs (Architecture Decision Records) do FastApply. Os status dos ADRs 0009–0025 registram o resultado da rodada de decisões da Issue #13; não substituem a aprovação formal dos mantenedores no PR documental nem indicam que os contratos, controles ou políticas já foram implantados. A matriz abaixo registra a rastreabilidade disponível para Q1–Q20.
 
-As decisões já registradas em [`.specs/STATE.md`](../../.specs/STATE.md) usam a numeração `AD-001` a `AD-008`. Para não colidir com esses identificadores, as ADRs da Issue #13 começam em `ADR-0009`.
+As decisões já registradas em [`.specs/STATE.md`](../../.specs/STATE.md) usam identificadores `AD-001` a `AD-011`. Para não colidir com esses identificadores, as ADRs da Issue #13 usam o prefixo `ADR-` e começam em `ADR-0009`.
 
 ## Índice
 
@@ -30,7 +30,7 @@ As decisões já registradas em [`.specs/STATE.md`](../../.specs/STATE.md) usam 
 
 | Decisão | ADR principal | Observação |
 | --- | --- | --- |
-| Q1 | [ADR-0009](0009-conta-propria-e-substituicao-do-ad-001.md) | Revoga e substitui o `AD-001`. |
+| Q1 | [ADR-0009](0009-conta-propria-e-substituicao-do-ad-001.md) | Propõe substituir o `AD-001`, sujeito à aprovação formal. |
 | Q2 | [ADR-0010](0010-nomes-rotas-compatibilidade-e-modelo-v1.md) | Preserva rotas e tabelas atuais; novas entidades em inglês. |
 | Q3, Q17 | [ADR-0011](0011-migracao-das-contas-discord.md) | Ponte Discord finita, com prazos de 60 e 90 dias. |
 | Q4 | [ADR-0012](0012-robo-cliente-do-protocolo-e-api-fonte-de-verdade.md) | API é a fonte de verdade; robô é cliente. |

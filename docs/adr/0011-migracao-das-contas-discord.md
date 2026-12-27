@@ -1,13 +1,13 @@
 # ADR-0011 — Migração das contas Discord
 
-- **Status:** Aceita
+- **Status:** Proposta — depende da aprovação formal da ADR-0009
 - **Data:** 2026-12-24
 - **Decisões relacionadas:** Q3, Q17
 - **Relacionada a:** [ADR-0009](0009-conta-propria-e-substituicao-do-ad-001.md), [ADR-0016](0016-lgpd-exclusao-auditoria-e-backup.md)
 
 ## Contexto
 
-Existem contas e dados de candidaturas/entrevistas criados sob o login Discord. A [ADR-0009](0009-conta-propria-e-substituicao-do-ad-001.md) substitui esse modelo por conta própria com e-mail e senha. A migração não pode apagar dados de quem ainda não viu o aviso nem manter o Discord como login permanente.
+Existem contas e dados de candidaturas/entrevistas criados sob o login Discord. A [ADR-0009](0009-conta-propria-e-substituicao-do-ad-001.md) propõe substituir esse modelo por conta própria com e-mail e senha. O prazo e o corte desta proposta dependem da aprovação formal do mantenedor. A migração não pode apagar dados de quem ainda não viu o aviso nem manter o Discord como login permanente.
 
 ## Decisão
 

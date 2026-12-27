@@ -53,10 +53,10 @@ flowchart LR
 | **Busca** | Vagas do LinkedIn, da Gupy e de sites de carreira (Ashby, Greenhouse, Lever e outros) | Funciona na linha de comando |
 | **Currículo camaleão** | Um PDF por vaga, gerado do currículo em LaTeX e conferido contra os fatos | Funciona na linha de comando |
 | **Candidatura** | Formulário preenchido e enviado, sem envio repetido | Funciona na linha de comando, em parte das plataformas |
-| **Contato com o recrutador** | E-mail sobre a vaga, com o currículo camaleão em PDF, pela conta da própria pessoa | Não começou; regras do v1 decididas |
+| **Contato com o recrutador** | E-mail sobre a vaga, com o currículo camaleão em PDF, pela conta da própria pessoa | Autorização e registro na API prontos; integração com o robô depende da #13 e da #34 |
 | **Portal** | Candidaturas, fila do robô, agenda, análises, nota de ATS, configurações, tokens MCP e LGPD | Protótipo com dados de exemplo |
 | **Mentor** | Gaps do currículo e o que estudar primeiro | Simulado com respostas prontas; integração externa decidida para o v1 |
-| **API** | Contas, dados, fila, autorizações e ligação entre portal e robô | Login pelo Discord, candidaturas e entrevistas prontos. Conta própria, protocolo e LGPD decididos; portal ainda mostra dados de exemplo |
+| **API** | Contas, dados, fila, autorizações e ligação entre portal e robô | Login pelo Discord, candidaturas, entrevistas, agenda no Google e autorização de contato prontos. Conta própria proposta para o v1; portal ainda mostra dados de exemplo |
 | **MCP** | FastApply dentro de assistentes de IA | Não começou; desenho do v1 decidido |
 
 > **ATS** é o sistema que as empresas usam para receber e filtrar currículos.
@@ -135,7 +135,7 @@ A regra que segura o desenho: **tudo passa pela API**. Portal e MCP não acessam
 
 ### Login e segurança
 
-**No FastApply, a pessoa entra com uma conta própria do FastApply**, usando e-mail e senha. A senha é guardada apenas como hash **Argon2id**, o e-mail é verificado por link e a recuperação de senha usa o mesmo canal transacional. A sessão dura **30 dias com renovação**, com cookie `HttpOnly`, `Secure`, `SameSite=Lax` e proteção CSRF. A conta própria substitui o login pelo Discord; contas antigas têm uma ponte de migração de 60 dias, e contas não migradas ficam inacessíveis por mais 90 dias antes do procedimento de exclusão.
+🟡 **A ADR-0009 propõe uma conta própria do FastApply**, usando e-mail e senha, sujeita à aprovação formal do mantenedor. A senha seria guardada apenas como hash **Argon2id**, o e-mail seria verificado por link e a recuperação de senha usaria o mesmo canal transacional. A proposta prevê sessão de **30 dias com renovação**, cookie `HttpOnly`, `Secure`, `SameSite=Lax` e proteção CSRF. A substituição do login pelo Discord e as janelas de migração de 60 e 90 dias da ADR-0011 ainda dependem da mesma aprovação. Até lá, o login vigente continua sendo pelo Discord.
 
 A pessoa pode **exportar seus dados** e **apagar a conta**. Na exclusão, dados pessoais e credenciais são apagados, sessões, robôs e tokens MCP são revogados e tarefas pendentes são canceladas; a auditoria residual segue uma lista fechada de eventos anonimizados por 90 dias.
 
@@ -341,7 +341,7 @@ Também vale olhar a taxa de resposta por plataforma, o tempo até a primeira re
 | **API e MCP** | Go; MCP usa SDK oficial e binário separado |
 | **Formato da API** | REST descrito em OpenAPI 3.1 |
 | **Banco de dados** | PostgreSQL; fila no próprio banco com `FOR UPDATE SKIP LOCKED` |
-| **Login no FastApply** | Conta própria com e-mail + senha (Argon2id); sem login por terceiros após a ponte de migração do Discord |
+| **Login no FastApply** | 🟡 Proposta de conta própria com e-mail + senha (Argon2id), sujeita à aprovação; hoje o login é pelo Discord |
 | **Onde o robô roda** | Na máquina da pessoa, como cliente do protocolo; API é a fonte de verdade |
 | **Login das plataformas** | Cookie ou token JWT somente na máquina da pessoa |
 | **Contato com o recrutador** | E-mail pela conta da pessoa via Gmail local (`gmail.send`), só com endereço publicado e domínio coerente; um por candidatura, com revisão ou modo automático conforme configuração |
