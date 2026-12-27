@@ -12,6 +12,7 @@ import (
 	"github.com/lucasmarujo/FastApply/backend/internal/auth"
 	"github.com/lucasmarujo/FastApply/backend/internal/calendar"
 	"github.com/lucasmarujo/FastApply/backend/internal/config"
+	"github.com/lucasmarujo/FastApply/backend/internal/contact"
 	"github.com/lucasmarujo/FastApply/backend/internal/discord"
 	"github.com/lucasmarujo/FastApply/backend/internal/docs"
 	"github.com/lucasmarujo/FastApply/backend/internal/google"
@@ -99,6 +100,7 @@ func accountRoutes(cfg auth.Config, provider auth.Provider, pool *pgxpool.Pool, 
 	login := auth.New(cfg, provider, pool, log)
 	routes := append(login.Routes(), application.New(pool, login.Protect, log).Routes()...)
 	routes = append(routes, interview.New(pool, login.Protect, log).Routes()...)
+	routes = append(routes, contact.New(pool, login.Protect, log).Routes()...)
 	return append(routes, cal.Routes(login.Protect, login.Visit)...)
 }
 
