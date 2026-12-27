@@ -14,6 +14,14 @@ import { useTela } from '@/estado/tela'
 import Candidaturas from '@/telas/Candidaturas'
 import Hoje from '@/telas/Hoje'
 import Perfil from '@/telas/Perfil'
+import CandidaturasMobile from '@/telas/mobile/Candidaturas'
+
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => count * 128,
+    getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * 128 })),
+  }),
+}))
 
 const contaA: Conta = { id: 'a', usuario: 'ana', nome: 'Ana A', foto_url: null, criada_em: '2026-12-14T00:00:00Z' }
 const contaB: Conta = { id: 'b', usuario: 'bia', nome: 'Bia B', foto_url: null, criada_em: '2026-12-14T00:00:00Z' }
@@ -180,6 +188,48 @@ describe('modo autenticado e demonstração', () => {
 })
 
 describe('candidaturas da API', () => {
+  it('mantém o quadro visível enquanto atualiza depois de mover', async () => {
+    entrar()
+    let concluir!: (resposta: Response) => void
+    const atualizada = { ...real, etapa: 'triagem' as const, atualizadaEm: 20, historico: [...real.historico, { etapa: 'triagem' as const, em: 20 }] }
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(pagina([real]))
+      .mockResolvedValueOnce(json(200, atualizada))
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            concluir = resolve
+          }),
+      )
+    montar(<Candidaturas />)
+    expect(await screen.findByText('Empresa Real')).toBeInTheDocument()
+    await act(async () => {
+      await useLoja.getState().mover(real.id, 'triagem')
+    })
+    expect(useLoja.getState().listaCandidaturas.estado).toBe('pronta')
+    expect(screen.getByText('Empresa Real')).toBeInTheDocument()
+    await act(async () => concluir(pagina([atualizada])))
+  })
+
+  it('agrupa a digitação em uma consulta após 300 ms de pausa', async () => {
+    entrar()
+    const buscar = vi.mocked(fetch).mockResolvedValue(pagina([real]))
+    montar(<Candidaturas />)
+    expect(await screen.findByText('Empresa Real')).toBeInTheDocument()
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar empresa ou cargo' }), 'desenvolvedor')
+    await waitFor(() => expect(buscar).toHaveBeenCalledTimes(2))
+    expect(String(buscar.mock.calls[1][0])).toContain('busca=desenvolvedor')
+  })
+
+  it('mostra dados reais e aderência nula no mobile', async () => {
+    entrar()
+    vi.mocked(fetch).mockResolvedValueOnce(pagina([real], 1, 22, 2))
+    montar(<CandidaturasMobile />)
+    expect(await screen.findByText('Empresa Real')).toBeInTheDocument()
+    expect(screen.getByText(/Sem avaliação/)).toBeInTheDocument()
+    expect(screen.getByText('Contagens das etapas nesta página')).toBeInTheDocument()
+  })
+
   it('mostra carregamento, erro, nova tentativa e o vazio com ação de cadastro em Hoje', async () => {
     entrar()
     const buscar = vi.mocked(fetch).mockResolvedValueOnce(json(503)).mockResolvedValueOnce(pagina([]))

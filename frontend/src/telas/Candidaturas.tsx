@@ -51,8 +51,12 @@ export function CandidaturasReais({ recentes = false }: { recentes?: boolean }) 
   const [etapa, setEtapa] = useState<Etapa | 'todas'>(recentes ? 'todas' : etapaInicial)
   const [plataforma, setPlataforma] = useState<Plataforma | 'todas'>('todas')
   const [busca, setBusca] = useState('')
-  const termo = useDeferredValue(busca.trim())
+  const [termo, setTermo] = useState('')
   const [pagina, setPagina] = useState(1)
+  useEffect(() => {
+    const relogio = setTimeout(() => setTermo(busca.trim()), 300)
+    return () => clearTimeout(relogio)
+  }, [busca])
   const filtros = useMemo(
     () => ({
       busca: termo || undefined,
@@ -163,7 +167,7 @@ export function CandidaturasReais({ recentes = false }: { recentes?: boolean }) 
       {estado === 'pronta' && candidaturas.length > 0 && (
         <>
           <p className="text-texto-apagado texto-detalhe">
-            {total} no resultado · {candidaturas.length} nesta página
+            {total} no resultado · {candidaturas.length} nesta página{visao === 'quadro' ? ' · contagens das colunas nesta página' : ''}
           </p>
           <Suspense fallback={<p role="status">Carregando visualização…</p>}>
             {visao === 'quadro' ? (

@@ -180,16 +180,26 @@ export const useLoja = create<Loja>((set, get) => ({
 
   async listarCandidaturas(filtros) {
     if (!get().contaId || get().demonstracao) return
+    const mesmaConsulta = JSON.stringify(filtrosAtuais) === JSON.stringify(filtros)
     filtrosAtuais = filtros
     consulta?.abort()
     const pedido = new AbortController()
     consulta = pedido
-    set({ listaCandidaturas: { ...get().listaCandidaturas, estado: 'carregando' } })
+    if (!mesmaConsulta || get().listaCandidaturas.estado !== 'pronta') {
+      set({ listaCandidaturas: { ...get().listaCandidaturas, estado: 'carregando' } })
+    }
     try {
       const { dados, total, totalPaginas } = await listApplications(filtros, { signal: pedido.signal })
+      if (!Array.isArray(dados) || typeof total !== 'number' || typeof totalPaginas !== 'number') throw new Error('Resposta inválida da API')
       if (!pedido.signal.aborted) set({ candidaturas: dados, listaCandidaturas: { estado: 'pronta', total, totalPaginas } })
     } catch {
-      if (!pedido.signal.aborted) set({ candidaturas: [], listaCandidaturas: { estado: 'erro', total: 0, totalPaginas: 0 } })
+      if (!pedido.signal.aborted) {
+        if (mesmaConsulta && get().listaCandidaturas.estado === 'pronta') {
+          set({ aviso: { texto: 'Não foi possível atualizar as candidaturas. Tente de novo.' } })
+        } else {
+          set({ candidaturas: [], listaCandidaturas: { estado: 'erro', total: 0, totalPaginas: 0 } })
+        }
+      }
     }
   },
 
@@ -303,10 +313,10 @@ export const useLoja = create<Loja>((set, get) => ({
     if (!get().demonstracao) return set({ aviso: { texto: TEXTO_INDISPONIVEL } })
     const pendencia = get().pendencias.find((p) => p.id === id)
     if (!pendencia) return
-    const { empresa, cargo, plataforma } = pendencia
+    const { empresa, cargo, plataforma, aderencia } = pendencia
     set(({ pendencias, candidaturas }) => ({
       pendencias: pendencias.filter((p) => p.id !== id),
-      candidaturas: [novaCandidatura({ empresa, cargo, plataforma }), ...candidaturas],
+      candidaturas: [novaCandidatura({ empresa, cargo, plataforma, aderencia }), ...candidaturas],
       aviso: { texto: `${empresa} concluída` },
     }))
   },

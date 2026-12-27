@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { domMax, LazyMotion } from 'motion/react'
 import { App } from '@/App'
-import { Topo } from '@/componentes/Topo'
+import { Barra } from '@/componentes/Barra'
 import { useLoja } from '@/estado/loja'
 import { type Conta, useSessao } from '@/estado/sessao'
 
@@ -11,10 +11,10 @@ const inicial = useSessao.getState()
 const lojaInicial = useLoja.getState()
 const buscar = vi.fn<typeof fetch>()
 const responder = (status: number, corpo?: unknown) => buscar.mockResolvedValueOnce(new Response(corpo ? JSON.stringify(corpo) : null, { status }))
-const montarTopo = () =>
+const montarLateral = () =>
   render(
     <LazyMotion features={domMax}>
-      <Topo />
+      <Barra rota="hoje" />
     </LazyMotion>,
   )
 
@@ -82,7 +82,7 @@ describe('sair', () => {
   it('encerra a sessão na API', async () => {
     useSessao.setState({ situacao: 'dentro', conta })
     responder(204)
-    montarTopo()
+    montarLateral()
     await userEvent.click(screen.getByRole('button', { name: 'Ana Teste, abrir menu da conta' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Sair' }))
     expect(buscar).toHaveBeenCalledWith('/v1/auth/logout', expect.objectContaining({ method: 'POST' }))
@@ -91,7 +91,7 @@ describe('sair', () => {
   it('continua dentro e avisa quando a API falha', async () => {
     useSessao.setState({ situacao: 'dentro', conta })
     responder(500)
-    montarTopo()
+    montarLateral()
     await userEvent.click(screen.getByRole('button', { name: 'Ana Teste, abrir menu da conta' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Sair' }))
     expect(useSessao.getState().situacao).toBe('dentro')

@@ -4,7 +4,7 @@ import { enviadasNoDia, semResposta } from '@/dominio/funil'
 import { CONTAS_DO_ROBO } from '@/dominio/robo'
 import { useIntegracoes } from '@/estado/integracoes'
 import { useLoja } from '@/estado/loja'
-import type { Rota } from '@/estado/rota'
+import type { RotaDesktop } from '@/estado/rota'
 import { usePessoa } from './MenuConta'
 
 export const plural = (n: number, um: string, muitos: string) => `${n} ${n === 1 ? um : muitos}`
@@ -45,8 +45,8 @@ export function useTarefas(): Tarefa[] {
 
 const MESES = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
 
-/** Título e linha de resumo de cada tela, mostrados no topo do painel. */
-export function useCabecalho(rota: Rota): { titulo: string; resumo: string[]; cor?: string } {
+/** Título e linha de resumo de cada tela, mostrados no topo do painel do desktop. */
+export function useCabecalho(rota: RotaDesktop): { titulo: string; resumo: string[]; cor?: string } {
   const demonstracao = useLoja((s) => s.demonstracao)
   const robo = useEstadoRobo()
   const tarefas = useTarefas()
