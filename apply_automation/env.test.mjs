@@ -1,60 +1,61 @@
-// Os comandos do robô carregam o .env da pasta em que rodam: node --test env.test.mjs
-import { after, test } from 'node:test'
+import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { exec } from 'node:child_process'
+import { execSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
 
-const AQUI = fileURLToPath(new URL('.', import.meta.url))
-const executar = promisify(exec)
-const raiz = mkdtempSync(join(tmpdir(), 'robo-env-'))
-after(() => rmSync(raiz, { recursive: true, force: true }))
+const comandos = ['npm run --silent buscar -- dia 2026-01-01', 'npm run --silent candidatar -- envios', 'npm run --silent camaleao -- pdf acme']
 
-const comandosNode = (doc) => readFileSync(join(AQUI, doc), 'utf8').match(/^node .+$/gm) ?? []
-const doReadme = comandosNode('README.md').find((comando) => comando.includes('candidatar.mjs envios'))
+const ambiente = { VAGAS_DIR: './do-ambiente', CURRICULO_PDF_DIR: './do-ambiente' }
 
-// Só leitura, sem rede: cada um imprime algo que diz de qual pasta leu.
-const COMANDOS = [doReadme, 'npm run --silent buscar -- dia 2026-01-01', 'npm run --silent candidatar -- envios', 'npm run --silent camaleao -- pdf acme']
-
-/** Uma cópia do robô, para não ler nem tocar no .env e nos dados de quem roda o teste. */
-function copiaDoRobo(nome, { comEnv }) {
-  const robo = join(raiz, nome)
-  for (const item of ['package.json', 'vagas', 'curriculo']) cpSync(join(AQUI, item), join(robo, item), { recursive: true })
-  for (const pasta of ['do-arquivo', 'do-ambiente']) {
-    mkdirSync(join(robo, pasta, 'dias'), { recursive: true })
-    mkdirSync(join(robo, pasta, 'acme'))
-    for (const arquivo of ['envios.json', 'dias/2026-01-01.json']) writeFileSync(join(robo, pasta, arquivo), JSON.stringify([pasta]))
-    writeFileSync(join(robo, pasta, 'acme', 'Resume.pdf'), '')
-  }
-  if (comEnv) writeFileSync(join(robo, '.env'), 'VAGAS_DIR=./do-arquivo\nCURRICULO_PDF_DIR=./do-arquivo\n')
-  return robo
-}
-
-async function conferir(robo, ambiente, esperada) {
-  const { VAGAS_DIR, CURRICULO_PDF_DIR, CURRICULO_PDF_NOME, ...env } = process.env
-  await Promise.all(
-    COMANDOS.map(async (comando) => {
-      const { stdout } = await executar(comando, { cwd: robo, env: { ...env, ...ambiente } })
-      assert.match(stdout, new RegExp(esperada), comando)
-    }),
-  )
-}
-
-const AMBIENTE = { VAGAS_DIR: './do-ambiente', CURRICULO_PDF_DIR: './do-ambiente' }
-
-test('com .env: os comandos usam as pastas do arquivo', () => conferir(copiaDoRobo('com', { comEnv: true }), {}, 'do-arquivo'))
-
-test('sem .env: os comandos funcionam com as variáveis do ambiente', () => conferir(copiaDoRobo('sem', { comEnv: false }), AMBIENTE, 'do-ambiente'))
-
-test('no ambiente e no .env: vale o do ambiente', () => conferir(copiaDoRobo('os-dois', { comEnv: true }), AMBIENTE, 'do-ambiente'))
-
-test('README e AGENTS.md: todo comando do robô carrega o .env', () => {
+test('README e AGENTS mostram comandos diretos que carregam o .env', () => {
   for (const doc of ['README.md', 'AGENTS.md']) {
-    const comandos = comandosNode(doc)
-    assert.ok(comandos.length, doc)
-    for (const comando of comandos) assert.match(comando, /^node --env-file-if-exists=\.env /, `${doc}: ${comando}`)
+    const texto = readFileSync(new URL(doc, import.meta.url), 'utf8')
+    const linhas = texto.match(/^node .+$/gm) ?? []
+    assert.ok(linhas.length, doc)
+    for (const linha of linhas) assert.match(linha, /^node --env-file-if-exists=\.env /, `${doc}: ${linha}`)
   }
 })
+
+for (const { nome, arquivo, variaveis, pasta } of [
+  { nome: 'com .env', arquivo: true, variaveis: {}, pasta: 'do-arquivo' },
+  { nome: 'sem .env', arquivo: false, variaveis: ambiente, pasta: 'do-ambiente' },
+  { nome: 'ambiente e .env', arquivo: true, variaveis: ambiente, pasta: 'do-ambiente' },
+]) {
+  test(`${nome}: os comandos do robô usam ${pasta}`, (t) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'robo-env-'))
+    t.after(() => rmSync(cwd, { recursive: true, force: true }))
+
+    for (const item of ['package.json', 'vagas', 'curriculo']) {
+      cpSync(new URL(item, import.meta.url), join(cwd, item), { recursive: true })
+    }
+    for (const origem of ['do-arquivo', 'do-ambiente']) {
+      const base = join(cwd, origem)
+      mkdirSync(join(base, 'dias'), { recursive: true })
+      mkdirSync(join(base, 'acme'))
+      writeFileSync(join(base, 'envios.json'), JSON.stringify([origem]))
+      writeFileSync(join(base, 'dias', '2026-01-01.json'), JSON.stringify([origem]))
+      writeFileSync(join(base, 'acme', 'Resume.pdf'), '')
+    }
+    if (arquivo) writeFileSync(join(cwd, '.env'), 'VAGAS_DIR=./do-arquivo\nCURRICULO_PDF_DIR=./do-arquivo\n')
+
+    const { VAGAS_DIR, CURRICULO_PDF_DIR, CURRICULO_PDF_NOME, ...env } = process.env
+    const readme = readFileSync(new URL('README.md', import.meta.url), 'utf8')
+    const comandoDireto = readme.split(/\r?\n/).find((linha) => linha.startsWith('node ') && linha.endsWith('candidatar.mjs envios'))
+    assert.ok(comandoDireto)
+    if (!arquivo) {
+      const stdout = execSync('node --env-file-if-exists=.env -e "import(\'./vagas/candidatar.mjs\').then(m => console.log(m.DIR))"', {
+        cwd,
+        env,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      assert.equal(stdout.trim(), '/dados/vagas')
+    }
+    for (const comando of [comandoDireto, ...comandos]) {
+      const stdout = execSync(comando, { cwd, env: { ...env, ...variaveis }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+      assert.ok(stdout.includes(pasta), `${comando}: ${stdout}`)
+    }
+  })
+}

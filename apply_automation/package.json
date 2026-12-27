@@ -5,7 +5,7 @@
   "description": "Core da candidatura automática: busca vagas nos ATS, LinkedIn e Gupy, adapta o currículo LaTeX à vaga e se candidata.",
   "type": "module",
   "engines": {
-    "node": ">=22.9"
+    "node": ">=22.9.0"
   },
   "scripts": {
     "lint": "biome lint --error-on-warnings .",

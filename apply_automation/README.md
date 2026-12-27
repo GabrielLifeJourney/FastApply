@@ -24,12 +24,12 @@ Requisitos: Node 22.9+, [agent-browser](https://github.com/vercel-labs/agent-bro
 ```sh
 npm install             # ferramentas de desenvolvimento
 cp .env.example .env    # ajuste os caminhos
-npm test                # 121 testes; os 14 do camaleão só rodam quando houver dados/curriculos
+npm test                # alguns testes do camaleão precisam de dados/curriculos
 node --env-file-if-exists=.env vagas/vagas.mjs buscar --dias 3 --limite 20
 node --env-file-if-exists=.env vagas/candidatar.mjs envios
 ```
 
-Rode tudo de dentro de `apply_automation/`: é dali que o Node lê o `.env`, e os caminhos dele são relativos a essa pasta. O `--env-file-if-exists=.env` carrega o arquivo quando ele existe, e uma variável já definida no ambiente vence a do arquivo. `npm run buscar`, `npm run candidatar` e `npm run camaleao` já usam essa opção (`npm run candidatar -- envios`).
+Execute os comandos em `apply_automation/`. O `.env` é opcional; caminhos relativos de dados, PDFs e cache partem dessa pasta. Para o executável do Tectonic e o agente de currículo, use um nome no `PATH` ou um caminho absoluto. Variáveis já definidas no ambiente têm precedência. Os atalhos `npm run buscar`, `npm run candidatar` e `npm run camaleao` também carregam o arquivo; por exemplo, `npm run candidatar -- envios`.
 
 Dados do usuário em `dados/` (ignorado pelo git): `curriculos/base/*.tex`, `curriculos/fatos.txt`, `vagas/respostas.json`, `vagas/bloqueadas.json`, `vagas/cargos.json` e os perfis do navegador em `perfis/`.
 

@@ -34,7 +34,7 @@ npm run lint && npm run format:check && npm run typecheck
 Buscar vagas sem enviar nada (só leitura, sem login):
 
 ```sh
-node --env-file-if-exists=.env vagas/vagas.mjs empresas  # monta empresas.json (uma vez; ~5 min)
+node --env-file-if-exists=.env vagas/vagas.mjs empresas # monta empresas.json (uma vez; ~5 min)
 node --env-file-if-exists=.env vagas/vagas.mjs buscar --dias 3 --limite 20
 node --env-file-if-exists=.env vagas/fontes/gupy.mjs buscar --dias 3 --limite 5
 node --env-file-if-exists=.env vagas/fontes/linkedin.mjs buscar --dias 3 --limite 5
@@ -56,7 +56,7 @@ Modelos em `bloqueadas.exemplo.json`, `cargos.exemplo.json` e `cidades.exemplo.j
 
 ## Rotina
 
-Aqui e no cabeçalho dos scripts, os comandos aparecem só com o nome do arquivo. Rode sempre de dentro de `apply_automation/`, com `--env-file-if-exists=.env` e o caminho completo; sem isso o robô ignora o `.env`. Por exemplo, `vagas.mjs fila` é `node --env-file-if-exists=.env vagas/vagas.mjs fila`. O mesmo vale para `vagas/candidatar.mjs`, `vagas/adiar.mjs` e `curriculo/camaleao.mjs`.
+Execute os comandos em `apply_automation/`. Os nomes curtos abaixo representam o caminho do script com a flag do `.env`: por exemplo, `vagas.mjs fila` vira `node --env-file-if-exists=.env vagas/vagas.mjs fila`. Use o mesmo prefixo com `vagas/candidatar.mjs`, `vagas/adiar.mjs` e `curriculo/camaleao.mjs`.
 
 1. **Empresas.** `vagas.mjs empresas` refaz a lista (Who is hiring do HN, YC, agregadores e `extras.json`). `vagas.mjs descobrir --buscas 12` acha empresas novas pela busca Exa (precisa do `mcporter`).
 2. **Buscar.** `vagas.mjs buscar --dias 30 > /tmp/vagas.json` traz as vagas novas que passam no filtro e grava a descrição de cada uma.
