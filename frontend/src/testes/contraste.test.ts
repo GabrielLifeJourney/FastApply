@@ -28,6 +28,12 @@ const contraste = (a: string, b: string) => {
   return (x + 0.05) / (y + 0.05)
 }
 
+const arquivos = (dir: string): string[] =>
+  readdirSync(dir).flatMap((nome) => {
+    const caminho = join(dir, nome)
+    return statSync(caminho).isDirectory() ? arquivos(caminho) : /\.tsx?$/.test(nome) && !nome.includes('.test.') ? [caminho] : []
+  })
+
 const FUNDOS_CLAROS = ['superficie-cartao', 'superficie-fundo', 'superficie-elevada'].map(claro)
 
 describe('contraste do tema claro', () => {
@@ -49,16 +55,15 @@ describe('contraste do tema claro', () => {
   })
 
   test('as telas não usam cor em hexadecimal fora de index.css', () => {
-    const arquivos = (dir: string): string[] =>
-      readdirSync(dir).flatMap((nome) => {
-        const caminho = join(dir, nome)
-        return statSync(caminho).isDirectory() ? arquivos(caminho) : /\.tsx?$/.test(nome) && !nome.includes('.test.') ? [caminho] : []
-      })
     // A máscara do bichinho (preto e branco recortam) e o medidor do Perfil (sempre no bloco amarelo) estão justificados no código.
     const permitidos = ['Pet.tsx', 'Perfil.tsx']
     const soltos = arquivos(SRC)
       .filter((f) => !permitidos.some((p) => f.endsWith(p)))
       .filter((f) => /['"`[(,\s]#[0-9a-f]{3,8}\b/i.test(readFileSync(f, 'utf8')))
     expect(soltos).toEqual([])
+  })
+
+  test('nenhum texto usa o ciano claro da marca, que some no tema claro', () => {
+    expect(arquivos(SRC).filter((f) => /\btext-marca-ciano-claro\b/.test(readFileSync(f, 'utf8')))).toEqual([])
   })
 })
