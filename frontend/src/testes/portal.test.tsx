@@ -4,6 +4,7 @@ import { domMax, LazyMotion } from 'motion/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { request } from '@/api/cliente'
 import { FormularioNova } from '@/componentes/FormularioNova'
+import { BuscaCheia } from '@/componentes/mobile/BuscaCheia'
 import { iniciarDemonstracao } from '@/dados/exemplo'
 import type { Candidatura } from '@/dominio/tipos'
 import { useIntegracoes } from '@/estado/integracoes'
@@ -64,6 +65,15 @@ beforeEach(() => {
   useIntegracoes.setState(integracoesInicial, true)
   useTela.setState(telaInicial, true)
   vi.stubGlobal('fetch', vi.fn<typeof fetch>())
+})
+
+beforeAll(() => {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+  Element.prototype.scrollIntoView = () => {}
 })
 
 afterEach(() => {
@@ -261,6 +271,35 @@ describe('candidaturas da API', () => {
     const url = String(buscar.mock.calls[2][0])
     expect(url).toContain('plataforma=LinkedIn')
     expect(url).toContain('pagina=1')
+  })
+
+  it('corrige a página mobile quando o total diminui', async () => {
+    entrar()
+    const buscar = vi.mocked(fetch)
+    buscar
+      .mockResolvedValueOnce(pagina([real], 1, 21, 2))
+      .mockResolvedValueOnce(pagina([], 2, 1, 1))
+      .mockResolvedValueOnce(pagina([real], 1, 1, 1))
+    montar(<CandidaturasMobile />)
+    expect(await screen.findByText('Página 1 de 2')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Próxima' }))
+    await waitFor(() => expect(buscar.mock.calls.length).toBeGreaterThanOrEqual(3))
+    expect(String(buscar.mock.calls.at(-1)?.[0])).toContain('pagina=1')
+    expect(useLoja.getState().listaCandidaturas.totalPaginas).toBe(1)
+  })
+
+  it('consulta a busca mobile na API após 300 ms', async () => {
+    entrar()
+    const buscar = vi.mocked(fetch).mockResolvedValue(pagina([real]))
+    montar(
+      <>
+        <CandidaturasMobile />
+        <BuscaCheia />
+      </>,
+    )
+    await userEvent.click(screen.getByRole('button', { name: /Buscar:.*Empresa ou cargo/ }))
+    await userEvent.type(await screen.findByPlaceholderText('Empresa, cargo ou tela'), 'Engenharia')
+    await waitFor(() => expect(buscar.mock.calls.some(([url]) => String(url).includes('busca=Engenharia'))).toBe(true), { timeout: 1000 })
   })
 
   it('repete a chave ao tentar o mesmo cadastro após erro e fecha só depois da resposta', async () => {

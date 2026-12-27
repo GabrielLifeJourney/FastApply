@@ -30,6 +30,9 @@ export default function Candidaturas() {
   useEffect(() => {
     if (!demonstracao) void listar({ pagina, limite: 20, etapa: etapa === 'todas' ? undefined : etapa })
   }, [demonstracao, listar, pagina, etapa])
+  useEffect(() => {
+    if (estado === 'pronta' && pagina > Math.max(1, totalPaginas)) setPagina(Math.max(1, totalPaginas))
+  }, [estado, pagina, totalPaginas])
   const vivas = useMemo(() => candidaturas.filter((c) => !c.arquivada), [candidaturas])
   const grupos = useMemo(() => agruparPorEtapa(vivas), [vivas])
   const proxima = useMemo(() => {
