@@ -5,13 +5,18 @@ import { TelaSobDemanda } from '@/componentes/TelaSobDemanda'
 import { irPara } from '@/estado/rota'
 
 vi.mock('@/estado/sessao', () => ({
-  useSessao: Object.assign(() => true, { getState: () => ({ carregar: vi.fn() }) }),
+  useSessao: Object.assign((selecionar: (sessao: { situacao: string }) => unknown) => selecionar({ situacao: 'dentro' }), {
+    getState: () => ({ carregar: vi.fn() }),
+  }),
 }))
 vi.mock('@/estado/robo', () => ({ useRobo: vi.fn() }))
 vi.mock('@/componentes/Modais', () => ({ Modais: () => null }))
 vi.mock('@/componentes/Avisos', () => ({ Avisos: () => null }))
 vi.mock('@/telas/Hoje', () => {
   throw new Error('Falha simulada ao baixar Hoje')
+})
+vi.mock('@/telas/mobile/Hoje', () => {
+  throw new Error('Falha simulada ao baixar Hoje no mobile')
 })
 vi.mock('@/telas/Agenda', () => ({ default: () => <h1>Minha agenda</h1> }))
 
@@ -35,6 +40,17 @@ it('mostra o skeleton enquanto a tela baixa e o remove quando abre', async () =>
   await act(async () => concluir({ default: () => <h1>Minha tela</h1> }))
   expect(screen.getByRole('heading', { name: 'Minha tela' })).toBeVisible()
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
+})
+
+it('reutiliza a tela já carregada ao abrir novamente', async () => {
+  const carregar = vi.fn().mockResolvedValue({ default: () => <h1>Minha tela</h1> })
+  const primeira = render(<TelaSobDemanda carregar={carregar} repetir={vi.fn()} />)
+  expect(await screen.findByRole('heading', { name: 'Minha tela' })).toBeVisible()
+  primeira.unmount()
+  render(<TelaSobDemanda carregar={carregar} repetir={vi.fn()} />)
+  expect(screen.getByRole('heading', { name: 'Minha tela' })).toBeVisible()
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  expect(carregar).toHaveBeenCalledTimes(1)
 })
 
 it('usa a entrada alternativa mesmo quando o import original continua rejeitado', async () => {
@@ -90,4 +106,12 @@ it('mantém a navegação e o topo montados quando uma tela falha', async () => 
   expect(principal.queryByRole('alert')).not.toBeInTheDocument()
   expect(lateral).toBeInTheDocument()
   expect(topo).toBeInTheDocument()
+})
+
+it('mantém as abas do mobile quando uma tela falha', async () => {
+  vi.stubGlobal('matchMedia', (media: string) => ({ matches: !media.includes('min-width'), media, addEventListener() {}, removeEventListener() {} }))
+  irPara('hoje')
+  render(<App />)
+  expect(await within(screen.getByRole('main')).findByRole('alert')).toBeVisible()
+  expect(screen.getByRole('navigation', { name: 'Abas' })).toBeInTheDocument()
 })

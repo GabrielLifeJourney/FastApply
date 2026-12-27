@@ -5,6 +5,16 @@ import { Esqueleto } from './ui/Esqueleto'
 
 type Modulo = { default: ComponentType }
 type Carregar = () => Promise<Modulo>
+const telas = new WeakMap<Carregar, ReturnType<typeof lazy>>()
+
+function telaInicial(carregar: Carregar) {
+  let tela = telas.get(carregar)
+  if (!tela) {
+    tela = lazy(() => importar(carregar))
+    telas.set(carregar, tela)
+  }
+  return tela
+}
 
 class FalhaImportacao extends Error {
   constructor(
@@ -68,22 +78,30 @@ class LimiteTela extends Component<PropsLimite, { falhou: boolean; importacao?: 
   }
 }
 
-export function TelaSobDemanda({ carregar, repetir }: { carregar: Carregar; repetir: Carregar }) {
-  const [{ Tela, chave }, definirTela] = useState(() => ({ Tela: lazy(() => importar(carregar)), chave: 0 }))
+export function TelaSobDemanda({ carregar, repetir, fallback }: { carregar: Carregar; repetir: Carregar; fallback?: ReactNode }) {
+  const [{ Tela, chave }, definirTela] = useState(() => ({ Tela: telaInicial(carregar), chave: 0 }))
 
   return (
     <LimiteTela
       key={chave}
-      tentar={(erro) => definirTela(({ chave }) => ({ Tela: lazy(() => (erro ? importar(repetir, true) : importar(carregar))), chave: chave + 1 }))}
+      tentar={(erro) =>
+        definirTela(({ chave }) => {
+          const proxima = lazy(() => (erro ? importar(repetir, true) : importar(carregar)))
+          telas.set(carregar, proxima)
+          return { Tela: proxima, chave: chave + 1 }
+        })
+      }
     >
       <Suspense
         fallback={
-          <div role="status" className="space-y-4 p-4 lg:p-6">
-            <span className="sr-only">Carregando tela…</span>
-            <Esqueleto className="h-8 max-w-full" />
-            <Esqueleto className="h-36 w-full rounded-cartao" />
-            <Esqueleto className="h-36 w-full rounded-cartao" />
-          </div>
+          fallback ?? (
+            <div role="status" className="space-y-4 p-4 lg:p-6">
+              <span className="sr-only">Carregando tela…</span>
+              <Esqueleto className="h-8 max-w-full" />
+              <Esqueleto className="h-36 w-full rounded-cartao" />
+              <Esqueleto className="h-36 w-full rounded-cartao" />
+            </div>
+          )
         }
       >
         <Tela />
