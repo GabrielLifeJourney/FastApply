@@ -1,10 +1,12 @@
 import { AnimatePresence, domMax, LazyMotion, MotionConfig } from 'motion/react'
 import * as m from 'motion/react-m'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { type ComponentType } from 'react'
 import { Avisos } from './componentes/Avisos'
 import { Barra } from './componentes/Barra'
 import { Carregamento } from './componentes/Carregamento'
 import { Modais } from './componentes/Modais'
+import { TelaSobDemanda } from './componentes/TelaSobDemanda'
 import { BuscaCheia } from './componentes/mobile/BuscaCheia'
 import { Topo } from './componentes/Topo'
 import { useLoja } from './estado/loja'
@@ -17,29 +19,42 @@ import Entrar from './telas/Entrar'
 import { Carregando } from './telas/mobile/Carregando'
 import EntrarMobile from './telas/mobile/Entrar'
 
-const TELAS: Record<RotaDesktop, ReturnType<typeof lazy>> = {
-  hoje: lazy(() => import('./telas/Hoje')),
-  candidaturas: lazy(() => import('./telas/Candidaturas')),
-  fila: lazy(() => import('./telas/Fila')),
-  agenda: lazy(() => import('./telas/Agenda')),
-  analises: lazy(() => import('./telas/Analises')),
-  mentor: lazy(() => import('./telas/Mentor')),
-  integracoes: lazy(() => import('./telas/Integracoes')),
-  perfil: lazy(() => import('./telas/Perfil')),
+const TELAS: Record<RotaDesktop, string> = {
+  hoje: './telas/Hoje.tsx',
+  candidaturas: './telas/Candidaturas.tsx',
+  fila: './telas/Fila.tsx',
+  agenda: './telas/Agenda.tsx',
+  analises: './telas/Analises.tsx',
+  mentor: './telas/Mentor.tsx',
+  integracoes: './telas/Integracoes.tsx',
+  perfil: './telas/Perfil.tsx',
 }
 
 /** O mobile tem telas próprias, desenhadas em M01 a M16. Não são o desktop encolhido. */
-const TELAS_MOBILE: Record<Rota, ReturnType<typeof lazy>> = {
-  hoje: lazy(() => import('./telas/mobile/Hoje')),
-  candidaturas: lazy(() => import('./telas/mobile/Candidaturas')),
-  fila: lazy(() => import('./telas/mobile/Fila')),
-  agenda: lazy(() => import('./telas/mobile/Agenda')),
-  analises: lazy(() => import('./telas/mobile/Analises')),
-  mentor: lazy(() => import('./telas/mobile/Mentor')),
-  integracoes: lazy(() => import('./telas/mobile/Integracoes')),
-  perfil: lazy(() => import('./telas/mobile/Perfil')),
-  dados: lazy(() => import('./telas/mobile/Dados')),
+const TELAS_MOBILE: Record<Rota, string> = {
+  hoje: './telas/mobile/Hoje.tsx',
+  candidaturas: './telas/mobile/Candidaturas.tsx',
+  fila: './telas/mobile/Fila.tsx',
+  agenda: './telas/mobile/Agenda.tsx',
+  analises: './telas/mobile/Analises.tsx',
+  mentor: './telas/mobile/Mentor.tsx',
+  integracoes: './telas/mobile/Integracoes.tsx',
+  perfil: './telas/mobile/Perfil.tsx',
+  dados: './telas/mobile/Dados.tsx',
 }
+
+type ModuloTela = { default: ComponentType }
+const carregarTelas = import.meta.glob<ModuloTela>([
+  './telas/{Hoje,Candidaturas,Fila,Agenda,Analises,Mentor,Integracoes,Perfil}.tsx',
+  './telas/mobile/{Hoje,Candidaturas,Fila,Agenda,Analises,Mentor,Integracoes,Perfil,Dados}.tsx',
+])
+const repetirTelas = import.meta.glob<ModuloTela>(
+  [
+    './telas/{Hoje,Candidaturas,Fila,Agenda,Analises,Mentor,Integracoes,Perfil}.tsx',
+    './telas/mobile/{Hoje,Candidaturas,Fila,Agenda,Analises,Mentor,Integracoes,Perfil,Dados}.tsx',
+  ],
+  { query: '?retentativa' },
+)
 
 /** O motion vale também para a barra de abas do carregamento. */
 export function App() {
@@ -113,7 +128,7 @@ function Portal() {
   const desktop = useDesktop()
   const buscando = useBuscaAberta() && !desktop
   const rotaDesktop = rota === 'dados' ? 'perfil' : rota
-  const Tela = desktop ? TELAS[rotaDesktop] : TELAS_MOBILE[rota]
+  const caminho = desktop ? TELAS[rotaDesktop] : TELAS_MOBILE[rota]
   useRobo()
   useEffect(() => {
     rolagem.current?.scrollTo(0, 0)
@@ -134,9 +149,11 @@ function Portal() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8, transition: { duration: 0.12 } }}
               >
-                <Suspense fallback={desktop ? <Carregamento /> : <Carregando rota={rota} />}>
-                  <Tela />
-                </Suspense>
+                <TelaSobDemanda
+                  carregar={carregarTelas[caminho]}
+                  repetir={repetirTelas[caminho]}
+                  fallback={desktop ? <Carregamento /> : <Carregando rota={rota} />}
+                />
               </m.div>
             </AnimatePresence>
           </main>
