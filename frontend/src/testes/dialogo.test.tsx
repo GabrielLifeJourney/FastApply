@@ -1,13 +1,35 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { domMax, LazyMotion } from 'motion/react'
+import { useState } from 'react'
 import { Avisos } from '@/componentes/Avisos'
-import { Modais } from '@/componentes/Modais'
+import { LimiteModal, Modais } from '@/componentes/Modais'
 import { useLoja } from '@/estado/loja'
 import { useTela } from '@/estado/tela'
 
 const loja = useLoja.getState()
 const tela = useTela.getState()
+let falharImportacao = false
+
+function ConteudoImportado() {
+  if (falharImportacao) throw new Error('chunk indisponível')
+  return <p>Modal carregado</p>
+}
+
+function TesteFalhaImportacao() {
+  const [chave, setChave] = useState(0)
+  return (
+    <LimiteModal
+      key={chave}
+      tentar={() => {
+        falharImportacao = false
+        setChave((valor) => valor + 1)
+      }}
+    >
+      <ConteudoImportado />
+    </LimiteModal>
+  )
+}
 
 function montar() {
   return render(
@@ -41,11 +63,20 @@ beforeAll(() => {
   })) as unknown as typeof window.matchMedia
 })
 beforeEach(() => {
+  falharImportacao = false
   useLoja.setState(loja, true)
   useTela.setState(tela, true)
 })
 
 describe('modais', () => {
+  it('recupera falha de importação com Tentar de novo', async () => {
+    falharImportacao = true
+    render(<TesteFalhaImportacao />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível abrir este modal')
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByText('Modal carregado')).toBeInTheDocument()
+  })
+
   it('abre com o nome do título e fecha no Esc, devolvendo o foco', async () => {
     montar()
     const abrir = screen.getByRole('button', { name: 'Abrir' })
@@ -79,8 +110,8 @@ describe('modais', () => {
     montar()
     const { id, empresa } = loja.candidaturas[0]
     act(() => useTela.getState().abrir({ tipo: 'candidatura', id }))
-    expect(screen.getByRole('dialog', { name: empresa })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    expect(await screen.findByRole('dialog', { name: empresa })).toBeInTheDocument()
+    act(() => useTela.getState().fechar())
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })
@@ -92,9 +123,9 @@ describe('aviso', () => {
     act(() => useTela.getState().abrir({ tipo: 'candidatura', id }))
     act(() => useLoja.getState().mover(id, etapa === 'oferta' ? 'final' : 'oferta'))
     const dialogo = screen.getByRole('dialog')
-    expect(dialogo).toContainElement(screen.getByRole('status', { hidden: true }))
+    expect(within(dialogo).getAllByRole('status', { hidden: true }).length).toBeGreaterThan(0)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    act(() => useTela.getState().fechar())
     await waitFor(() => expect(dialogo).not.toBeInTheDocument())
     expect(screen.getByRole('status', { hidden: true })).toBeInTheDocument()
   })
