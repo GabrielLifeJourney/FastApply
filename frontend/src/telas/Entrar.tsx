@@ -37,13 +37,13 @@ export default function Entrar() {
             <span className="text-texto-principal titulo-marca">FastApply</span>
           </p>
           <h1 className="font-titulo text-[clamp(40px,6vw,68px)] leading-[1.1] font-medium tracking-[-2px] text-texto-principal">
-            Suas candidaturas <span className="block text-marca-ciano-claro">no piloto automático.</span>
+            Suas candidaturas <span className="block text-texto-ciano">no piloto automático.</span>
           </h1>
           <p className="mt-5 text-texto-apagado texto-corpo">O robô envia, você só aparece nas entrevistas.</p>
           <ul className="mt-10 grid gap-4">
             {['O robô envia por você', 'Currículo que passa no ATS', 'Entrevistas na agenda'].map((item) => (
               <li key={item} className="flex items-center gap-3 text-texto-principal texto-corpo">
-                <span aria-hidden className="grid size-7 place-items-center rounded-full bg-marca-ciano-chip text-[12px] text-marca-ciano-claro">
+                <span aria-hidden className="grid size-7 place-items-center rounded-full bg-marca-ciano-chip text-[12px] text-texto-ciano">
                   ✓
                 </span>
                 {item}

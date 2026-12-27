@@ -19,15 +19,17 @@ Núcleo da candidatura automática do FastApply. Só o motor: sem LP, sem plataf
 
 ## Rodar
 
-Requisitos: Node 22+, [agent-browser](https://github.com/vercel-labs/agent-browser) + Chromium, [Tectonic](https://tectonic-typesetting.github.io/) e um agente de código no PATH (`claude` por padrão).
+Requisitos: Node 22.9+, [agent-browser](https://github.com/vercel-labs/agent-browser) + Chromium, [Tectonic](https://tectonic-typesetting.github.io/) e um agente de código no PATH (`claude` por padrão).
 
 ```sh
 npm install             # ferramentas de desenvolvimento
 cp .env.example .env    # ajuste os caminhos
 npm test                # 121 testes; os 14 do camaleão só rodam quando houver dados/curriculos
-node vagas/vagas.mjs buscar --dias 3 --limite 20
-node vagas/candidatar.mjs envios
+node --env-file-if-exists=.env vagas/vagas.mjs buscar --dias 3 --limite 20
+node --env-file-if-exists=.env vagas/candidatar.mjs envios
 ```
+
+Rode tudo de dentro de `apply_automation/`: é dali que o Node lê o `.env`, e os caminhos dele são relativos a essa pasta. O `--env-file-if-exists=.env` carrega o arquivo quando ele existe, e uma variável já definida no ambiente vence a do arquivo. `npm run buscar`, `npm run candidatar` e `npm run camaleao` já usam essa opção (`npm run candidatar -- envios`).
 
 Dados do usuário em `dados/` (ignorado pelo git): `curriculos/base/*.tex`, `curriculos/fatos.txt`, `vagas/respostas.json`, `vagas/bloqueadas.json`, `vagas/cargos.json` e os perfis do navegador em `perfis/`.
 
@@ -39,12 +41,14 @@ Nada de uma pessoa fica no código: as regras são suas e moram em `VAGAS_DIR` (
 | ------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------- |
 | Empresas bloqueadas                   | `bloqueadas.json` (modelo em `bloqueadas.exemplo.json`) | Nenhuma empresa bloqueada                                       |
 | Cargos e termos de busca              | `cargos.json` (modelo em `cargos.exemplo.json`)         | Padrão de desenvolvimento de software (backend, full stack, IA) |
+| Cidades para presencial ou híbrido    | `cidades.json` (modelo em `cidades.exemplo.json`)       | Só vaga remota                                                  |
 | Nome do PDF anexado                   | `CURRICULO_PDF_NOME`                                    | `Resume.pdf`                                                    |
 | Agente do camaleão                    | `CAMALEAO_AGENTE` e `CAMALEAO_AGENTE_ARGS`              | Claude Code (`CLAUDE_BIN`, `CAMALEAO_MODELO`)                   |
 | Ferramentas obrigatórias no currículo | `CAMALEAO_FERRAMENTAS`                                  | Nenhuma                                                         |
 
 - `bloqueadas.json` é uma lista de nomes ou slugs (`["empresa-onde-trabalho"]`). Vale em todas as fontes e de novo na página, logo antes do clique final. Grafia não importa: `Acme Tech`, `ACME-TECH` e `acmetech` são a mesma.
 - `cargos.json` tem `cargos` (o que buscar, em qualquer idioma) e `fora` (o que descartar, opcional). Os cargos viram os termos de busca do LinkedIn, da Gupy e da descoberta de empresas, e o filtro do título.
+- `cidades.json` é uma lista de cidades (`["Joinville"]`) em que você aceita vaga presencial ou híbrida. O LinkedIn e a Gupy passam a buscar também nelas, além do remoto de sempre, e o filtro só deixa passar a vaga que cita uma das cidades (maiúscula e acento não importam). Sem o arquivo, só vaga remota.
 - Arquivo quebrado (JSON inválido, lista vazia) para o robô com uma mensagem dizendo o que corrigir: ele nunca segue em silêncio com regras que você não escolheu.
 
 ## Herdado do uso pessoal (a generalizar)

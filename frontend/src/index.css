@@ -49,6 +49,12 @@
   --color-etapa-final: var(--etapa-final);
   --color-etapa-oferta: var(--etapa-oferta);
   --color-etapa-recusada: var(--etapa-recusada);
+  --color-texto-ciano: var(--texto-ciano);
+  --color-texto-violeta: var(--texto-violeta);
+  --color-texto-rosa: var(--texto-rosa);
+  --color-texto-lima: var(--texto-lima);
+  --color-texto-verde: var(--texto-verde);
+  --color-texto-coral: var(--texto-coral);
 
   --radius-cartao: 24px;
   --radius-bloco: 18px;
@@ -92,7 +98,7 @@
   --neutro-branco: #ffffff;
   --marca-ciano: #00a9d5;
   --marca-ciano-claro: #35c3e8;
-  --marca-ciano-medio: light-dark(#7fcbe2, #2a7088);
+  --marca-ciano-medio: light-dark(#418da3, #2a7088); /* barras dos gráficos: 3:1 sobre o cartão claro */
   --marca-ciano-escuro: #0a8aaf;
   --marca-ciano-profundo: light-dark(#d4eef6, #11353f);
   --marca-ciano-chip: light-dark(#d9f1f8, #0d3440);
@@ -112,7 +118,27 @@
   --etapa-tecnica: #c4b8ff;
   --etapa-final: #ffb8d0;
   --etapa-oferta: #cbf27a;
-  --etapa-recusada: light-dark(#bdbdbd, #4a4a4a);
+  --etapa-recusada: light-dark(#696969, #4a4a4a);
+  /* Cinza do cartão e do botão de Recusada: o mesmo nos dois temas, para o texto escuro por cima. */
+  --etapa-recusada-cartao: #bdbdbd;
+
+  /*
+    Tom escuro de cada cor da marca, para texto, ícone e gráfico sobre fundo claro (AA, 4,5:1).
+    Mesmo matiz em OKLCH, só mais escuro. No tema escuro vale a própria cor da marca.
+  */
+  --tom-ciano: #08738c;
+  --tom-violeta: #6c5bb5;
+  --tom-rosa: #b13f6d;
+  --tom-lima: #597201;
+  --tom-verde: #04794c;
+  --tom-coral: #bd3d20;
+  --tom-amarelo: #806603;
+  --texto-ciano: light-dark(var(--tom-ciano), var(--marca-ciano-claro));
+  --texto-violeta: light-dark(var(--tom-violeta), var(--marca-violeta));
+  --texto-rosa: light-dark(var(--tom-rosa), var(--marca-rosa));
+  --texto-lima: light-dark(var(--tom-lima), var(--marca-lima));
+  --texto-verde: light-dark(var(--tom-verde), var(--status-verde));
+  --texto-coral: light-dark(var(--tom-coral), var(--status-coral));
 
   /* Nomes antigos (usados em src/dominio/tipos.ts e nos componentes Fluid). */
   --fundo: var(--superficie-fundo);

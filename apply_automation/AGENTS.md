@@ -21,7 +21,7 @@ O uso de cada script está no cabeçalho dele. Na dúvida, leia o cabeçalho ant
 
 ## Primeiros passos
 
-Requisitos: Node 22+, [agent-browser](https://github.com/vercel-labs/agent-browser) com Chromium, [Tectonic](https://tectonic-typesetting.github.io/) e um agente de código no PATH (Claude Code por padrão).
+Requisitos: Node 22.9+, [agent-browser](https://github.com/vercel-labs/agent-browser) com Chromium, [Tectonic](https://tectonic-typesetting.github.io/) e um agente de código no PATH (Claude Code por padrão).
 
 ```sh
 cd apply_automation
@@ -34,10 +34,10 @@ npm run lint && npm run format:check && npm run typecheck
 Buscar vagas sem enviar nada (só leitura, sem login):
 
 ```sh
-node vagas/vagas.mjs empresas               # monta empresas.json (uma vez; ~5 min)
-node vagas/vagas.mjs buscar --dias 3 --limite 20
-node vagas/fontes/gupy.mjs buscar --dias 3 --limite 5
-node vagas/fontes/linkedin.mjs buscar --dias 3 --limite 5
+node --env-file-if-exists=.env vagas/vagas.mjs empresas  # monta empresas.json (uma vez; ~5 min)
+node --env-file-if-exists=.env vagas/vagas.mjs buscar --dias 3 --limite 20
+node --env-file-if-exists=.env vagas/fontes/gupy.mjs buscar --dias 3 --limite 5
+node --env-file-if-exists=.env vagas/fontes/linkedin.mjs buscar --dias 3 --limite 5
 ```
 
 ## Dados e configuração
@@ -47,23 +47,26 @@ Tudo da pessoa fica em `dados/` (ignorado pelo git). Os caminhos vêm do `.env`.
 - `dados/vagas/` (`VAGAS_DIR`): `empresas.json`, `vistas.json` (histórico que impede repetir vaga), `dias/`, `envios.json`, `descricoes/`, `captcha/` e a configuração da pessoa:
   - `respostas.json`: contato e respostas padrão das candidaturas;
   - `bloqueadas.json`: empresas em que ela nunca se candidata;
-  - `cargos.json`: os cargos que ela procura. Sem ele, vale o padrão de desenvolvimento de software.
+  - `cargos.json`: os cargos que ela procura. Sem ele, vale o padrão de desenvolvimento de software;
+  - `cidades.json`: as cidades em que ela aceita presencial ou híbrido. Sem ele, só vaga remota.
 - `dados/curriculos/` (`CURRICULO_DIR`): `base/` (`preamble.tex`, `resume-en.tex`, `resume-ptbr.tex`), `fatos.txt` e os `camaleoes/` gerados.
 - `dados/perfis/` (`NAV_PERFIS`): os perfis logados do navegador.
 
-Modelos em `bloqueadas.exemplo.json` e `cargos.exemplo.json`. A tabela do que dá para configurar está no README.
+Modelos em `bloqueadas.exemplo.json`, `cargos.exemplo.json` e `cidades.exemplo.json`. A tabela do que dá para configurar está no README.
 
 ## Rotina
 
+Aqui e no cabeçalho dos scripts, os comandos aparecem só com o nome do arquivo. Rode sempre de dentro de `apply_automation/`, com `--env-file-if-exists=.env` e o caminho completo; sem isso o robô ignora o `.env`. Por exemplo, `vagas.mjs fila` é `node --env-file-if-exists=.env vagas/vagas.mjs fila`. O mesmo vale para `vagas/candidatar.mjs`, `vagas/adiar.mjs` e `curriculo/camaleao.mjs`.
+
 1. **Empresas.** `vagas.mjs empresas` refaz a lista (Who is hiring do HN, YC, agregadores e `extras.json`). `vagas.mjs descobrir --buscas 12` acha empresas novas pela busca Exa (precisa do `mcporter`).
 2. **Buscar.** `vagas.mjs buscar --dias 30 > /tmp/vagas.json` traz as vagas novas que passam no filtro e grava a descrição de cada uma.
-3. **Avaliar.** Para cada vaga, uma nota de 0 a 10 de aderência ao currículo da pessoa e uma linha do porquê. Descarte presencial, híbrido, remoto preso a país onde a pessoa não pode trabalhar e idioma que ela não fala.
+3. **Avaliar.** Para cada vaga, uma nota de 0 a 10 de aderência ao currículo da pessoa e uma linha do porquê. Descarte presencial e híbrido, a não ser que o local bata com uma cidade de `cidades.json`; descarte também remoto preso a país onde a pessoa não pode trabalhar e idioma que ela não fala.
 4. **Marcar.** `vagas.mjs marcar < /tmp/avaliadas.json`, com `"estado": "entregue"` ou `"descartada"` em cada vaga. Sem marcar, a vaga volta na próxima busca.
 5. **Currículo.** `camaleao.mjs fila --paralelo 3` gera o camaleão de cada vaga da fila.
 6. **Candidatar.** Para cada vaga de `vagas.mjs fila`, até o teto do `vagas.mjs placar`:
    1. `camaleao.mjs pdf <id>`; sem PDF, `camaleao.mjs gerar <id>`. Se falhar duas vezes, a vaga fica na fila.
    2. `candidatar.mjs rascunho <id> > /tmp/cand/<id>.json` traz os campos com as respostas padrão sugeridas (no LinkedIn e na Gupy, mande só as respostas que a vaga pede).
-   3. Complete as respostas e envie: `candidatar.mjs enviar <id> < /tmp/cand/<id>.json`. `--seco` preenche e para antes do clique final.
+   3. Complete as respostas e envie: `candidatar.mjs enviar <id> < /tmp/cand/<id>.json`. `--seco` preenche e para antes do clique final. Na Gupy, só abrir o formulário já deixa a vaga como iniciada em "Minhas candidaturas", mesmo com `--seco`.
    4. Trate o resultado (abaixo).
 7. **Pular** o que não serve: `vagas.mjs pular <id> "<motivo>"`.
 

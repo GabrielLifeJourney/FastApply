@@ -5,16 +5,13 @@ import { type Candidatura, ETAPAS, type Etapa, NOME_ETAPA } from '@/dominio/tipo
 import { useTela } from '@/estado/tela'
 import { cn } from '@/lib/cn'
 import { DIA, dataCurta } from '@/lib/datas'
+import { PONTO_DA_ETAPA } from './ui/Etapa'
 import { OpcaoSegmentada } from './ui/OpcaoSegmentada'
 
-/** Cor de cada etapa nos gráficos: o ciano claro para enviada, e o resto como no quadro. */
+/** Cor de cada etapa nos gráficos: no tema claro, os pontos do quadro; no escuro, o ciano claro para enviada. */
 export const COR_GRAFICO: Record<Etapa, string> = {
-  enviada: 'var(--etapa-enviada)',
-  triagem: 'var(--marca-amarelo)',
-  tecnica: 'var(--marca-violeta)',
-  final: 'var(--marca-rosa)',
-  oferta: 'var(--marca-lima)',
-  recusada: 'var(--etapa-recusada)',
+  ...PONTO_DA_ETAPA,
+  enviada: 'light-dark(var(--tom-ciano), var(--etapa-enviada))',
 }
 
 const DIAS = 14
@@ -83,7 +80,7 @@ export function Ritmo({ candidaturas, titulo, texto, total = false }: { candidat
               </span>
               <m.span
                 aria-hidden
-                className={cn('block w-full origin-bottom rounded-[10px]', ultima ? 'bg-marca-ciano-claro' : 'bg-marca-ciano-medio group-hover:brightness-125')}
+                className={cn('block w-full origin-bottom rounded-[10px]', ultima ? 'bg-texto-ciano' : 'bg-marca-ciano-medio group-hover:brightness-125')}
                 style={{ height: `${Math.max(3, (barra.valor / maior) * 100)}%` }}
                 initial={{ scaleY: 0 }}
                 animate={{ scaleY: 1 }}
@@ -164,7 +161,7 @@ export function BarrasDeitadas({ titulo, itens }: { titulo: string; itens: Taxa[
             <span className="truncate text-texto-suave texto-legenda">{item.label}</span>
             <span aria-hidden className="h-2.5 overflow-hidden rounded-full bg-superficie-elevada">
               <m.span
-                className={cn('block h-full origin-left rounded-full', item.value === maior && maior > 0 ? 'bg-marca-lima' : 'bg-marca-ciano-medio')}
+                className={cn('block h-full origin-left rounded-full', item.value === maior && maior > 0 ? 'bg-texto-lima' : 'bg-marca-ciano-medio')}
                 style={{ width: `${item.value * 100}%` }}
                 initial={{ scaleX: 0 }}
                 animate={{ scaleX: 1 }}
@@ -195,7 +192,7 @@ export function Colunas({ titulo, texto, itens }: { titulo: string; texto?: stri
             <span className="flex w-full flex-1 items-end">
               <m.span
                 aria-hidden
-                className={cn('block w-full origin-bottom rounded-[14px]', item.value === maior && maior > 0 ? 'bg-marca-lima' : 'bg-marca-ciano-medio')}
+                className={cn('block w-full origin-bottom rounded-[14px]', item.value === maior && maior > 0 ? 'bg-texto-lima' : 'bg-marca-ciano-medio')}
                 style={{ height: `${Math.max(6, (maior === 0 ? 0 : item.value / maior) * 100)}%` }}
                 initial={{ scaleY: 0 }}
                 animate={{ scaleY: 1 }}

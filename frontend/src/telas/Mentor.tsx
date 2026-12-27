@@ -178,7 +178,7 @@ function Fala({ de, children }: { de: Recado['de']; children: React.ReactNode })
     <m.div initial={{ opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} className="flex max-w-[min(90%,64ch)] items-start gap-3">
       <RostoMentor />
       <p className="rounded-[20px] bg-marca-violeta-fundo px-5 py-3.5 whitespace-pre-line text-texto-principal texto-corpo">
-        <span className="mb-1 block text-[light-dark(#5b45c9,var(--marca-violeta))] texto-detalhe-forte">Mentor</span>
+        <span className="mb-1 block text-texto-violeta texto-detalhe-forte">Mentor</span>
         {children}
       </p>
     </m.div>

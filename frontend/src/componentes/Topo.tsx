@@ -8,6 +8,7 @@ import { MenuConta, usePessoa } from './MenuConta'
 import { useCabecalho } from './resumo'
 import { Avatar } from './ui/Avatar'
 import { Botao } from './ui/Botao'
+import { Chip } from './ui/Chip'
 
 const NOME: Record<Rota, string> = {
   hoje: 'Hoje',
@@ -54,11 +55,13 @@ export function Topo({ rota = 'hoje' }: { rota?: Rota }) {
               {parte}
             </span>
           ))}
+          <Chip tipo="contador" className="ml-1">
+            Dados de exemplo
+          </Chip>
         </p>
       </div>
 
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2.5 lg:ml-0 lg:flex-none lg:pt-2">
-        <span className="hidden text-texto-fraco texto-detalhe 2xl:block">Dados de exemplo</span>
         <Busca />
         <Botao onClick={(e) => abrir({ tipo: 'nova' }, e.currentTarget)} aria-label="Nova candidatura" className="max-lg:w-11 max-lg:px-0">
           <Animado icone={PlusIcon} className="size-[18px]" />
