@@ -99,6 +99,20 @@ teste('subtítulo aceita o que está no base ou nos fatos, sem senioridade', () 
   const comSenioridade = { fatos: 'Senior, Sr., Júnior, Estagiário e Tech Lead.' }
   for (const titulo of ['Senior Java Developer', 'Sr. Java Developer', 'Desenvolvedor Java Júnior', 'Estagiário Java', 'Java Lead'])
     assert.equal(recusado(titulo, comSenioridade), true, titulo)
+  const comHifen = { fatos: 'Tech Lead, Semi Senior, Senior Level, Mid Level, Especialista, Coordenador.' }
+  for (const titulo of [
+    'Tech-Lead Java',
+    'Semi-Senior Java Developer',
+    'Senior-Level Java Developer',
+    'Mid-level Java Developer',
+    'Especialista Java',
+    'Coordenador Java',
+  ])
+    assert.equal(recusado(titulo, comHifen), true, titulo)
+  for (const csharp of ['C#', 'C\\#']) {
+    assert.equal(recusado(`${csharp} Developer`, { skills: 'C\\#, Docker' }), false, csharp)
+    assert.equal(recusado(`${csharp} Developer`), true, csharp)
+  }
 })
 
 test('extrairTex tira cercas e texto em volta', () => {

@@ -335,7 +335,14 @@ const SENIORIDADE_NO_TITULO = new Set([
   'architect',
   'arquiteto',
   'arquiteta',
+  'especialista',
+  'coordenador',
+  'coordenadora',
+  'mid',
 ])
+
+// "tech-lead" e "sr." também contam: olha cada pedaço separado por hífen ou ponto.
+const temSenioridade = (palavra) => palavra.split(/[.-]/).some((p) => SENIORIDADE_NO_TITULO.has(p))
 
 // Palavras comuns de cargo, sempre aceitas no subtítulo abaixo do nome. As outras têm de estar no base ou nos fatos.
 export const PALAVRAS_DO_TITULO = new Set([
@@ -469,8 +476,8 @@ export function validar(tex, { base, fatos, paginas = null, paginasBase = null, 
   const titulo = subtitulo(texto)
   if (titulo != null) {
     const fora = normalizar(titulo)
-      .split(/[^a-z0-9.+-]+/)
-      .filter((p) => p && !PALAVRAS_DO_TITULO.has(p) && (SENIORIDADE_NO_TITULO.has(p.replace(/\.$/, '')) || !termoConhecido(p, palavras)))
+      .split(/[^a-z0-9.+#-]+/)
+      .filter((p) => p && !PALAVRAS_DO_TITULO.has(p) && (temSenioridade(p) || !termoConhecido(p, palavras)))
     if (fora.length)
       erros.push(
         `o subtítulo "${titulo}" usa palavras fora do permitido (${fora.join(', ')}); use algo como "AI Engineer", "Backend Engineer" ou "Full-Stack Developer", sem senioridade`,
