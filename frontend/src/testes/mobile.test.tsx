@@ -1,12 +1,14 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '@/App'
+import { iniciarDemonstracao } from '@/dados/exemplo'
 import { useIntegracoes } from '@/estado/integracoes'
 import { useLoja } from '@/estado/loja'
 import { irPara, ROTAS, type Rota } from '@/estado/rota'
 import { useTela } from '@/estado/tela'
 import { semanasAte } from '@/telas/mobile/Agenda'
 
+iniciarDemonstracao()
 const inicial = useLoja.getState()
 const integracoes = useIntegracoes.getState()
 const conta = { id: '1', usuario: 'pessoa', nome: 'Pessoa Demo', foto_url: null, criada_em: '2026-01-01T00:00:00Z' }
@@ -14,6 +16,7 @@ const ESPERA = { timeout: 5000 }
 
 /** Abre o portal com a largura de um celular: a consulta do desktop não bate. */
 async function abrir(rota: Rota, titulo: string | RegExp) {
+  vi.stubEnv('VITE_DEMONSTRACAO', 'true')
   location.hash = rota
   render(<App />)
   return screen.findByRole('heading', { level: 1, name: titulo }, ESPERA)
@@ -56,6 +59,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 describe('entrar no mobile', () => {
@@ -90,13 +94,13 @@ describe('navegação do mobile', () => {
     await abrir('hoje', /Seu robô/)
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Nova candidatura' })).not.toBeInTheDocument()
-    await userEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Pessoa Demo, abrir menu da conta' }))
+    await userEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Alex Moreira, abrir menu da conta' }))
     expect(screen.getByRole('menuitem', { name: 'Buscar' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('menuitem', { name: 'Nova candidatura' }))
     expect(useTela.getState()).toMatchObject({ aberto: true, modal: { tipo: 'nova' } })
     await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(within(screen.getByRole('main')).getByRole('button', { name: 'Pessoa Demo, abrir menu da conta' })).toHaveFocus()
+    expect(within(screen.getByRole('main')).getByRole('button', { name: 'Alex Moreira, abrir menu da conta' })).toHaveFocus()
   })
   it.each<[Rota, string]>([
     ['mentor', 'Mentor IA'],
@@ -326,7 +330,7 @@ describe('detalhe, desconectar e carregando', () => {
     expect(screen.queryByRole('region', { name: 'Entrar' })).not.toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Abas' })).toBeInTheDocument()
     await act(async () => responder(Response.json(conta)))
-    expect(await screen.findByRole('heading', { level: 1, name: /Seu robô/ }, ESPERA)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hoje' }, ESPERA)).toBeInTheDocument()
   })
 })
 
